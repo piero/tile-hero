@@ -1,0 +1,16 @@
+{
+  "name": "tilehero",
+  "title": "Tile Hero",
+  "id": "org.tilehero.app",
+  "version": "0.1.0",
+  "icon": "assets/tile-hero.png",
+  "size": "1360x860",
+  "backend": "tiny/backend/main.ts",
+  "frontend": {
+    "build": "npm run build",
+    "dist": "build",
+    "dev": "npm run dev",
+    "devUrl": "http://127.0.0.1:5173"
+  },
+  "fileExtensions": ["tilehero"]
+}

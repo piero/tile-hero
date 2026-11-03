@@ -1,0 +1,36 @@
+{
+  "name": "tile-hero",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+    "test": "vitest run",
+    "release": "npm version --message \"Release %s\"",
+    "version": "node scripts/sync-version.mjs && git add tinyjs.json"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@tsconfig/svelte": "^5.0.8",
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.180.0",
+    "svelte": "^5.57.3",
+    "svelte-check": "^4.7.8",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "polygon-clipping": "^0.15.7",
+    "three": "^0.180.0"
+  },
+  "license": "GPL-3.0-or-later",
+  "description": "Plan floor and wall tiling room by room, and work out how many tiles to buy.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/piero/tile-hero.git"
+  }
+}

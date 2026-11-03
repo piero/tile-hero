@@ -1,0 +1,310 @@
+import { describe, expect, it } from 'vitest';
+import { countTiles, tilesForPieces } from './count';
+import { borderBand, intersection, multiArea, rectRing, ringArea } from './geometry';
+import { cellsIn } from './grid';
+import { computeLayout } from './layout';
+import { motifsFor } from './motifs';
+import { surfaceFrame, toWorld } from './space';
+import { newGrid, newRoom, newTile, newZone, normalizeProject, tileArea, type Grid, type Tile } from './model';
+import { addVariant, removeVariant, renameSurfaces, switchVariant, withVariant } from './variants';
+import { interiorAngles, lShapePoints, ringOf, setInteriorAngle, setSideLength, sideLengths, surfaces, syncWalls } from './rooms';
+
+const settings = { waste: 0, reuseOffcuts: true };
+
+function floorLayout(w: number, h: number, tile: Tile, grid: Partial<Grid> = {}) {
+  const room = newRoom('r', w, h);
+  room.floor.zones.push(newZone('z', { kind: 'all' }, tile));
+  Object.assign(room.floor.zones[0].grid, { grout: 0, ...grid });
+  return { room, layout: computeLayout(surfaces(room)[0], [tile]) };
+}
+
+describe('geometry', () => {
+  it('measures a border band with mitred inner corners', () => {
+    expect(multiArea(borderBand(rectRing(0, 0, 100, 100), 10))).toBeCloseTo(100 * 100 - 80 * 80);
+    // L shape 200×200 less a 100×100 corner: inner ring of the band is an L offset by 10.
+    const L = ringOf(lShapePoints(200, 200));
+    const inner = 180 * 80 + 80 * 100; // 180×80 bottom strip + 80×100 left column
+    expect(multiArea(borderBand(L, 10))).toBeCloseTo(ringArea(L) - inner);
+  });
+});
+
+describe('grids', () => {
+  function overlapAndDensity(tile: Tile, grid: Grid) {
+    const box = { minX: 0, minY: 0, maxX: 300, maxY: 300 };
+    const cells = cellsIn(tile, grid, [0, 0], box);
+    let overlap = 0;
+    for (let a = 0; a < cells.length; a++)
+      for (let b = a + 1; b < cells.length; b++) {
+        const A = cells[a].bbox;
+        const B = cells[b].bbox;
+        if (A.maxX <= B.minX || B.maxX <= A.minX || A.maxY <= B.minY || B.maxY <= A.minY) continue;
+        overlap += multiArea(intersection([[cells[a].ring]], [[cells[b].ring]]));
+      }
+    const covered = cells.reduce((s, c) => s + multiArea(intersection([[c.ring]], [[rectRing(0, 0, 300, 300)]])), 0);
+    return { overlap, coverage: covered / (300 * 300) };
+  }
+
+  it('lays herringbone without overlaps, covering the plane', () => {
+    const tile = newTile({ shape: 'rect', width: 40, height: 10 });
+    const r = overlapAndDensity(tile, { ...newGrid(tile), pattern: 'herringbone', grout: 0, rotation: 17 });
+    expect(r.overlap).toBeLessThan(1e-6);
+    expect(r.coverage).toBeCloseTo(1, 6);
+  });
+
+  it('lays hexagons without overlaps, leaving room for the joints', () => {
+    const tile = newTile({ shape: 'hex', width: 10 });
+    const g = 0.5;
+    const r = overlapAndDensity(tile, { ...newGrid(tile), grout: g });
+    expect(r.overlap).toBeLessThan(1e-6);
+    const s = tile.width;
+    const ratio = tileArea(tile) / ((Math.sqrt(3) * s + g) ** 2 * (Math.sqrt(3) / 2));
+    expect(r.coverage).toBeCloseTo(ratio, 2);
+  });
+
+  it('keeps cell keys when the grid moves', () => {
+    const tile = newTile({ shape: 'square', width: 30 });
+    const box = { minX: 0, minY: 0, maxX: 100, maxY: 100 };
+    const a = cellsIn(tile, newGrid(tile), [0, 0], box).find((c) => c.key === '1,1,0')!;
+    const b = cellsIn(tile, { ...newGrid(tile), originX: 5 }, [0, 0], box).find((c) => c.key === '1,1,0')!;
+    expect(b.center[0] - a.center[0]).toBeCloseTo(5);
+  });
+});
+
+describe('layout and count', () => {
+  const tile = newTile({ shape: 'square', width: 30, perBox: 10 });
+
+  it('lays whole tiles when the room is a multiple of the tile', () => {
+    const { layout } = floorLayout(300, 210, tile);
+    const cells = layout.zones[0].cells;
+    expect(cells.length).toBe(70);
+    expect(cells.every((c) => c.full)).toBe(true);
+    expect(countTiles([layout], [tile], settings)[0]).toMatchObject({ full: 70, cuts: 0, net: 70, total: 70, boxes: 7 });
+  });
+
+  it('cuts at the walls and reuses offcuts', () => {
+    const { layout } = floorLayout(310, 200, tile);
+    const [c] = countTiles([layout], [tile], settings);
+    expect(c.full).toBe(60);
+    expect(c.cuts).toBe(17);
+    expect(c.area).toBeCloseTo(310 * 200);
+    // Ten 30×20 pieces; their 30×10 offcuts take the six 10×30 and the 10×20 piece.
+    expect(c.cutTiles).toBe(10);
+    expect(countTiles([layout], [tile], { waste: 0, reuseOffcuts: false })[0].net).toBe(77);
+    expect(countTiles([layout], [tile], { waste: 10, reuseOffcuts: true })[0].total).toBe(77);
+  });
+
+  it('takes two strips from one tile, one from each side', () => {
+    const strip = (x0: number) => ({ m: [[rectRing(x0, -15, 10, 30)]], area: 300 });
+    expect(tilesForPieces(tile, [strip(-15), strip(-15), strip(-15)], true)).toBe(1);
+  });
+
+  it('leaves out holes and puts upper zones over lower ones', () => {
+    const room = newRoom('r', 300, 300);
+    room.floor.zones.push(newZone('centro', { kind: 'all' }, tile));
+    room.floor.zones[0].grid.grout = 0;
+    room.floor.holes.push({ id: 'h', name: 'piatto doccia', x: 0, y: 0, w: 90, h: 90 });
+    const border = newZone('bordo', { kind: 'border', width: 30 }, tile);
+    border.grid.grout = 0;
+    room.floor.zones.push(border);
+    const layout = computeLayout(surfaces(room)[0], [tile]);
+    expect(layout.area).toBeCloseTo(300 * 300 - 90 * 90);
+    expect(layout.zones[1].area).toBeCloseTo(300 * 300 - 240 * 240 - 2 * 60 * 30 - 30 * 30);
+    expect(layout.zones[0].area + layout.zones[1].area).toBeCloseTo(layout.area);
+  });
+
+  it('starts with an empty grid until cells are painted', () => {
+    const { room } = floorLayout(90, 90, tile);
+    const z = room.floor.zones[0];
+    z.fill = '';
+    z.paint = { '0,0,0': tile.id };
+    const layout = computeLayout(surfaces(room)[0], [tile]);
+    expect(layout.zones[0].cells.length).toBe(9);
+    expect(countTiles([layout], [tile], settings).map((c) => c.full)).toEqual([1]);
+  });
+
+  it('lets the zones below a hidden zone cover its area', () => {
+    const room = newRoom('r', 300, 300);
+    room.floor.zones.push(newZone('centro', { kind: 'all' }, tile), newZone('bordo', { kind: 'border', width: 30 }, tile));
+    const border = room.floor.zones[1];
+    const shown = computeLayout(surfaces(room)[0], [tile], new Set([border.id]));
+    expect(shown.zones[0].area).toBeCloseTo(300 * 300);
+    expect(shown.zones[1].cells.length).toBe(0);
+    expect(shown.zones[1].area).toBeCloseTo(300 * 300 - 240 * 240); // still known, to draw its outline
+    expect(computeLayout(surfaces(room)[0], [tile]).zones[0].area).toBeCloseTo(240 * 240);
+  });
+
+  it('honours painted cells, including empty ones', () => {
+    const other = newTile({ shape: 'square', width: 30, color: '#000' });
+    const hex = newTile({ shape: 'hex', width: 10 });
+    const { room } = floorLayout(90, 90, tile);
+    room.floor.zones[0].paint = { '0,0,0': other.id, '1,0,0': '', '2,0,0': hex.id };
+    const layout = computeLayout(surfaces(room)[0], [tile, other, hex]);
+    const ids = Object.fromEntries(layout.zones[0].cells.map((c) => [c.key, c.tileId]));
+    expect(ids['0,0,0']).toBe(other.id);
+    expect(ids['1,0,0']).toBe('');
+    expect(ids['2,0,0']).toBe(tile.id); // a hexagon does not fit a square cell
+    const counts = countTiles([layout], [tile, other, hex], settings);
+    expect(counts.map((c) => c.full)).toEqual([7, 1]);
+  });
+});
+
+describe('rooms', () => {
+  it('edits sides and angles, closing with the last side', () => {
+    const room = newRoom('r', 400, 300);
+    setSideLength(room.points, 0, 500);
+    expect(sideLengths(room.points).map(Math.round)).toEqual([500, 300, 500, 300]);
+    setInteriorAngle(room.points, 1, 120);
+    expect(interiorAngles(room.points)[1]).toBeCloseTo(120);
+    expect(sideLengths(room.points)[1]).toBeCloseTo(300);
+  });
+
+  it('keeps one wall per side', () => {
+    const room = newRoom('r', 400, 300);
+    const first = room.walls[0];
+    room.points.splice(2, 0, { id: 'new', x: 450, y: 150 });
+    syncWalls(room);
+    expect(room.walls.length).toBe(5);
+    expect(room.walls[0]).toBe(first);
+    expect(surfaces(room)[1].outline).toEqual(rectRing(0, 0, 400, 120));
+  });
+});
+
+describe('room sides', () => {
+  it('keeps the angles of an L shape when a side changes', () => {
+    const pts = lShapePoints(200, 200);
+    setSideLength(pts, 0, 300);
+    expect(interiorAngles(pts).map(Math.round)).toEqual([90, 90, 90, 270, 90, 90]);
+    expect(sideLengths(pts).map(Math.round)).toEqual([300, 100, 200, 100, 100, 200]);
+    setSideLength(pts, 5, 250); // the closing side
+    expect(sideLengths(pts).map(Math.round)).toEqual([300, 150, 200, 100, 100, 250]);
+  });
+});
+
+describe('motifs', () => {
+  it('lays flowers: a ring of petals round each centre, rings apart, half and half', () => {
+    const petal = newTile({ shape: 'hex', width: 10, color: '#aaa' });
+    const ground = newTile({ shape: 'hex', width: 10, color: '#246' });
+    const room = newRoom('r', 600, 600);
+    const z = newZone('centro', { kind: 'all' }, ground);
+    z.tiles.push(petal.id);
+    z.motif = { kind: 'flowers', tile: petal.id };
+    room.floor.zones.push(z);
+    const cells = computeLayout(surfaces(room)[0], [petal, ground]).zones[0].cells;
+    const tileOf = new Map(cells.map((c) => [c.key.split(',').slice(0, 2).join(','), c.tileId]));
+    const at = (i: number, j: number) => tileOf.get(`${i},${j}`);
+    const ring: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+    // A centre, its six petals, and the next centres along the lattice.
+    for (const [ci, cj] of [[10, 10], [16, 10], [12, 12]]) {
+      expect(at(ci, cj)).toBe(ground.id);
+      for (const [di, dj] of ring) expect(at(ci + di, cj + dj)).toBe(petal.id);
+    }
+    const whole = cells.filter((c) => c.full);
+    const petals = whole.filter((c) => c.tileId === petal.id).length;
+    expect(petals / whole.length).toBeCloseTo(0.5, 1);
+    // Painting by hand wins over the motif.
+    z.paint = { '13,10,0': ground.id };
+    const again = computeLayout(surfaces(room)[0], [petal, ground]).zones[0].cells;
+    expect(again.find((c) => c.key === '13,10,0')!.tileId).toBe(ground.id);
+  });
+
+  it('gives the flowers a centre of a third colour', () => {
+    const petal = newTile({ shape: 'hex', width: 10, color: '#aaa' });
+    const ground = newTile({ shape: 'hex', width: 10, color: '#246' });
+    const middle = newTile({ shape: 'hex', width: 10, color: '#a33' });
+    const room = newRoom('r', 600, 600);
+    const z = newZone('centro', { kind: 'all' }, ground);
+    z.tiles.push(petal.id, middle.id);
+    z.motif = { kind: 'flowersCentre', tile: petal.id, centre: middle.id };
+    room.floor.zones.push(z);
+    const cells = computeLayout(surfaces(room)[0], [petal, ground, middle]).zones[0].cells;
+    const at = new Map(cells.map((c) => [c.key.split(',').slice(0, 2).join(','), c.tileId]));
+    expect(at.get('10,10')).toBe(middle.id);
+    expect(at.get('11,10')).toBe(petal.id);
+    expect(at.get('13,10')).toBe(ground.id);
+    expect(motifsFor('hex', 2)).toEqual(['flowers']);
+    expect(motifsFor('hex', 3)).toEqual(['flowers', 'flowersCentre']);
+  });
+});
+
+describe('space', () => {
+  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const close = (a: number[], b: number[]) => a.forEach((x, k) => expect(x).toBeCloseTo(b[k]));
+
+  for (const clockwise of [false, true]) {
+    it(`puts every wall on its side, facing in (${clockwise ? 'clockwise' : 'counter-clockwise'} outline)`, () => {
+      const room = newRoom('r', 400, 300);
+      if (clockwise) room.points.reverse();
+      syncWalls(room);
+      const centre = [200, 0, -150];
+      for (const s of surfaces(room).filter((x) => x.kind === 'wall')) {
+        const f = surfaceFrame(room, s);
+        close(cross(f.u, f.v), f.n);
+        const len = s.outline[1][0];
+        // Both ends on the floor, on the room's outline.
+        const ends = [toWorld(f, [0, 0]), toWorld(f, [len, 0])];
+        for (const e of ends) expect(room.points.some((p) => Math.abs(p.x - e[0]) < 1e-9 && Math.abs(-p.y - e[2]) < 1e-9)).toBe(true);
+        // The normal points to the middle of the room.
+        const mid = toWorld(f, [len / 2, 0]);
+        expect(f.n[0] * (centre[0] - mid[0]) + f.n[2] * (centre[2] - mid[2])).toBeGreaterThan(0);
+        // Seen from the middle, x runs left to right: (n × u) points up... u is to the right of -n.
+        close(cross([-f.n[0], -f.n[1], -f.n[2]], f.u), [0, -1, 0]);
+      }
+    });
+  }
+});
+
+describe('variants', () => {
+  const tile = newTile({ width: 30, height: 30 });
+
+  it('keeps each variant tiling apart, and the shape shared', () => {
+    const room = newRoom('r', 300, 300);
+    room.floor.enabled = true;
+    room.floor.zones.push(newZone('A', { kind: 'all' }, tile));
+    const a = room.variant;
+    const b = addVariant(room, true);
+    expect(room.variant).toBe(b.id);
+    expect(room.floor.zones).toHaveLength(1);
+    expect(room.floor.zones[0].id).not.toBe(room.variants[0].tiling[room.floor.id].zones[0].id);
+    room.floor.zones.push(newZone('B', { kind: 'border', width: 30 }, tile));
+    room.walls[0].enabled = true;
+    room.points[1].x = 400;
+
+    expect(withVariant(room, a).floor.zones).toHaveLength(1);
+    expect(withVariant(room, a).walls[0].enabled).toBe(false);
+    expect(withVariant(room, a).points[1].x).toBe(400);
+    expect(room.floor.zones).toHaveLength(2);
+
+    switchVariant(room, a);
+    expect(room.floor.zones.map((z) => z.name)).toEqual(['A']);
+    expect(room.walls[0].enabled).toBe(false);
+    switchVariant(room, b.id);
+    expect(room.floor.zones.map((z) => z.name)).toEqual(['A', 'B']);
+
+    removeVariant(room, b.id);
+    expect(room.variants).toHaveLength(1);
+    expect(room.floor.zones.map((z) => z.name)).toEqual(['A']);
+  });
+
+  it('starts an empty variant, and follows a copy of the room', () => {
+    const room = newRoom('r', 300, 300);
+    room.floor.enabled = true;
+    room.floor.zones.push(newZone('A', { kind: 'all' }, tile));
+    addVariant(room, false);
+    expect(room.floor.enabled).toBe(false);
+    expect(room.floor.zones).toHaveLength(0);
+    const ids = new Map([[room.floor.id, 'new-floor']]);
+    renameSurfaces(room, ids);
+    room.floor.id = 'new-floor';
+    switchVariant(room, room.variants[0].id);
+    expect(room.floor.zones.map((z) => z.name)).toEqual(['A']);
+  });
+
+  it('gives older projects one variant', () => {
+    const room = newRoom('r', 300, 300) as Partial<ReturnType<typeof newRoom>>;
+    delete room.variants;
+    delete room.variant;
+    const p = normalizeProject({ tiles: [], rooms: [room] });
+    expect(p.rooms[0].variants).toHaveLength(1);
+    expect(p.rooms[0].variant).toBe(p.rooms[0].variants[0].id);
+  });
+});

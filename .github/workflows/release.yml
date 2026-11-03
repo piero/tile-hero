@@ -1,0 +1,160 @@
+# Desktop app builds for a release. Pushing a version tag (`npm run release`, then
+# `git push --follow-tags`; see "Releases" in docs/DEVELOPMENT.md) builds a universal
+# macOS .dmg, a portable Windows .zip and Linux tarballs (x86_64 and arm64), all
+# unsigned, and publishes them as a GitHub release. Run it by hand (Actions → Release →
+# Run workflow) to test the builds: they are kept as workflow artifacts, and no release
+# is made.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The TinyJS release the app is built with; both installers read it.
+  TINYJS_VERSION: v0.53.1
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json ($version): use npm run release"
+            exit 1
+          fi
+      - run: npm run check
+      - run: npm test
+      - name: Install TinyJS
+        run: curl -fsSL https://tinyjs.app/install | sh
+      # One app for Apple Silicon and Intel Macs; ad-hoc signed (no Developer ID).
+      - run: ~/.tinyjs/tinyjs build --universal --dmg
+      # The file names carry no version, so that the README can link to
+      # releases/latest/download/<name>.
+      - name: Name the disk image
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          mv dist/tilehero-"$version".dmg Tile-Hero-macos.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Tile-Hero-macos.dmg
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Install TinyJS
+        run: |
+          irm https://tinyjs.app/install.ps1 | iex
+          # The installer adds itself to the user PATH, which this shell doesn't see.
+          Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\tinyjs"
+      - run: tinyjs build
+      # A portable folder: tilehero.exe (the app, with its pages inside) and
+      # launcher.exe, which must stay next to it.
+      - name: Zip the app
+        run: |
+          New-Item -ItemType Directory 'Tile Hero' | Out-Null
+          Copy-Item dist/tilehero.exe, dist/launcher.exe 'Tile Hero'
+          Compress-Archive -Path 'Tile Hero' -DestinationPath Tile-Hero-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Tile-Hero-windows.zip
+          if-no-files-found: error
+
+  linux:
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      # The installer checks that the system WebKitGTK, which the app runs in, is there.
+      - name: Install TinyJS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-0
+          curl -fsSL https://tinyjs.app/install | sh
+      - run: ~/.tinyjs/tinyjs build
+      # A portable folder: tilehero (the app, with its pages inside), launcher and
+      # icon.png, which must stay next to it. A tarball keeps them executable.
+      - name: Pack the app
+        run: |
+          mkdir 'Tile Hero'
+          cp dist/tilehero dist/launcher dist/icon.png 'Tile Hero'
+          tar -czf Tile-Hero-linux-${{ matrix.arch }}.tar.gz 'Tile Hero'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: Tile-Hero-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Download
+
+          - **macOS** (Apple Silicon and Intel): `Tile-Hero-macos.dmg`. Open it and drag
+            Tile Hero to Applications. The app isn't signed by Apple, so the first time
+            macOS says it "could not verify" it: click **Done**, then go to System Settings →
+            Privacy & Security and click **Open Anyway**, or run
+            `xattr -dr com.apple.quarantine "/Applications/Tile Hero.app"` in Terminal.
+          - **Windows** (beta): `Tile-Hero-windows.zip`. Unzip it anywhere and run
+            `tilehero.exe` (keep `launcher.exe` next to it). Windows may warn that it protected
+            your PC: click **More info → Run anyway**. Needs the WebView2 runtime, included in
+            Windows 11.
+          - **Linux** (beta): `Tile-Hero-linux-x86_64.tar.gz`, or `-arm64` for ARM
+            computers. Unpack it anywhere and run `tilehero` (keep `launcher` and `icon.png`
+            next to it). Needs WebKitGTK 4.1: `sudo apt install libwebkit2gtk-4.1-0` on
+            Debian/Ubuntu (24.04 or newer).
+
+          EOF
+          gh release create "$GITHUB_REF_NAME" Tile-Hero-* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Tile Hero ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md \
+            --generate-notes
