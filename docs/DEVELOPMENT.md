@@ -109,13 +109,13 @@ src/
     count.ts               counting: whole tiles, pieces, offcut reuse, waste, boxes
     core.test.ts           tests
   ui/                      Svelte 5 interface
-    i18n.svelte.ts         English and Italian strings; names of shapes, patterns, surfaces
-    state.svelte.ts        open project, selection, undo/redo, autosave
+    i18n.svelte.ts         English and Italian strings, units in use; names of shapes, patterns, surfaces
+    state.svelte.ts        open project, selection, undo/redo, saving, unsaved changes
     storage.ts             localStorage and files in the browser; files on disk in the desktop app
-    view.svelte.ts         coordinates (cm, y up) ↔ pixels, zoom and pan; number formats
+    view.svelte.ts         coordinates (cm, y up) ↔ pixels, zoom and pan; lengths and areas as shown
     Canvas.svelte          SVG drawing area with zoom and pan
     Handles.svelte         draggable vertices of a polygon
-    Num.svelte             number field with a unit
+    Num.svelte             number field with a unit; lengths in cm or inches
     TileIcon.svelte        a tile drawn to scale
     TileLibrary.svelte     tile library
     Rooms.svelte           rooms, their variants and surfaces (sidebar)
@@ -157,7 +157,8 @@ npm test && npm run check && npm run build
   and the UI names them. Where the core has to write a name into the project (the example
   project, a new variant), the UI passes it in.
 - **Every user-facing string goes in `src/ui/i18n.svelte.ts`**, in both English and
-  Italian. The type check fails if the Italian dictionary misses a key, or if code uses a
+  Italian. Write lengths' units as `{u}` and areas with `area()`, never "cm" or "m²". The
+  type check fails if the Italian dictionary misses a key, or if code uses a
   key that doesn't exist. Counts use `tn()`, with a `.one` form of the key for 1.
 - **Names the user gives are data.** Rooms, zones, variants, openings and tiles are named
   in the language in use when they are created, and are not translated afterwards.
@@ -173,8 +174,10 @@ npm test && npm run check && npm run build
 - **The icon** has one master, `assets/tile-hero.png` (1024 px, transparent corners),
   used by the desktop app. After changing it, regenerate the web copy:
   `sips -Z 256 assets/tile-hero.png --out public/tile-hero-256.png`.
-- **Never report a failed save as saved.** Writes must throw on failure; the autosave
-  shows failures in the error bar.
+- **Never write the user's file without being asked.** Only Save and Save as… write it;
+  everything else (new, example, open, undo) changes the project in memory only.
+- **Never report a failed save as saved.** Writes must throw on failure; the project then
+  keeps its unsaved changes and the error bar says why.
 - Match the style of the surrounding code: 2-space indentation, single quotes, short
   comments that explain why rather than what. There is no formatter configured yet.
 

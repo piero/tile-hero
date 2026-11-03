@@ -17,14 +17,14 @@ Plan floor and wall tiling room by room, and work out how many tiles to buy.
 - **Variants**: several ways to tile the same room, compared side by side.
 - **Shopping list**: whole tiles, cut pieces, the tiles the cuts come from (reusing
   offcuts), waste and boxes to buy, for the whole house and room by room.
-- Interface in **English and Italian**.
+- Interface in **English and Italian**, with **metric or imperial** units.
 - Free software (GPL v3).
 
 ## Choose how to use it
 
 | | Where your project is kept | Good for |
 |---|---|---|
-| **Desktop app** (macOS; Windows and Linux in beta) | a `.tilehero` file, `~/Documents/TileHero/Project.tilehero` by default | real projects |
+| **Desktop app** (macOS; Windows and Linux in beta) | `.tilehero` files, wherever you save them | real projects |
 | **Website** (any modern browser) | inside the browser, until you export it | trying it out |
 
 Download the latest desktop app
@@ -63,13 +63,16 @@ To run the website on your own computer, see the [developer guide](docs/DEVELOPM
 
 ## How to use it
 
-The language is chosen at the top right, next to where the project is saved. The **?**
+The language and the units (metric: cm and m²; imperial: inches and ft²) are chosen at
+the top right. With imperial units, lengths can be typed as `5' 3 1/2"`, `63.5` or `3/16`. The **?**
 icons explain what is next to them when you hover over them.
 
 1. **Tile library**: add the tiles you can buy. Two tiles of the same shape and size can
-   share a grid, for example in different colours.
+   share a grid, for example in different colours. **Export library…** saves them in a
+   `.tilelib` file; **Import tiles…** adds the tiles of a `.tilelib` file or of another
+   project to this one, so you can reuse them across projects.
 2. **Add a room** (＋ at the top left) and in **Shape and size** give it its shape:
-   Rectangle or L-shaped, then drag the corners (they snap to whole centimetres and to
+   Rectangle or L-shaped, then drag the corners (they snap to whole centimetres or inches, and to
    their neighbours; hold Alt to move them freely), add a corner with **+** in the middle
    of a side, delete one with a double click. In the table, type lengths and angles:
    changing a side moves the following corners up to the first parallel side, so a
@@ -93,7 +96,8 @@ icons explain what is next to them when you hover over them.
 7. **Laying and grid** (at the bottom of the zone): pattern, offset, rotation, joint width
    and origin. **✥ Move grid** drags it on the drawing; coloured cells move with it.
 8. **Openings and obstacles**: doors, windows, a shower tray… are not tiled. Drag them on
-   the drawing or type their size and position.
+   the drawing or type their size and position. In 3D, doors show as wood, windows as
+   glass, other openings as empty, and obstacles on the floor as low white blocks.
 9. **2D | 3D** (top left of the editor): the room in 3D. Drag to turn, scroll to zoom,
    right-drag or Shift-drag to move; the walls on your side hide themselves. **Only
    &lt;surface&gt;** shows the open surface alone, face on.
@@ -123,12 +127,20 @@ Mouse wheel or trackpad pinch: zoom. Drag the background (or hold Space): move t
 
 ### Save, share and back up
 
+Nothing is saved until you click **Save** (⌘S). Next to the buttons you see the project's
+name and, if it has any, *Unsaved changes* (also a • in the window's title).
+
 | To | Use |
 |---|---|
-| keep working on a project | nothing: it is saved automatically |
-| save a copy, or send it to someone | **Save as…** (desktop: the app goes on saving to the copy) or **Export** (website: downloads a `.tilehero` file) |
-| open a project | **Open…** (desktop) or **Import…** (website) |
-| start again | **New**, or **Example** for a sample bathroom |
+| keep your changes | **Save** (⌘S): on the desktop, to the project's file (the first time, it asks where); on the website, in the browser's storage |
+| save a copy, or send it to someone | **Save as…** (desktop, ⇧⌘S: the app goes on saving to the copy) or **Export** (website: downloads a `.tilehero` file) |
+| open a project | **Open…** (desktop, or double-click a `.tilehero` file) or **Import…** (website) |
+| start again | **New**, or **Example** for a bathroom (two variants, tiled walls with a window, a door and a sloping ceiling) and an L-shaped kitchen. Neither is saved anywhere until you save it. |
+
+New, Example and Open ask before discarding unsaved changes, and so does quitting the
+desktop app with ⌘Q, or leaving the website. If the desktop app closes some other way
+(its window's close button, logging out), it keeps the unsaved changes aside and offers
+them again the next time it opens.
 
 In the browser, the project lives in the site's storage: it is lost if you clear the
 browser's data or use a private window. Export it now and then.

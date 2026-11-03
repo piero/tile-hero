@@ -5,7 +5,7 @@ import { cellsIn } from './grid';
 import { computeLayout } from './layout';
 import { motifsFor } from './motifs';
 import { surfaceFrame, toWorld } from './space';
-import { newGrid, newRoom, newTile, newZone, normalizeProject, tileArea, type Grid, type Tile } from './model';
+import { defaultProject, libraryFile, mergeTiles, readLibrary, newGrid, newRoom, newTile, newZone, normalizeProject, tileArea, type Grid, type Tile } from './model';
 import { addVariant, removeVariant, renameSurfaces, switchVariant, withVariant } from './variants';
 import { interiorAngles, lShapePoints, ringOf, setInteriorAngle, setSideLength, sideLengths, surfaces, syncWalls } from './rooms';
 
@@ -306,5 +306,54 @@ describe('variants', () => {
     const p = normalizeProject({ tiles: [], rooms: [room] });
     expect(p.rooms[0].variants).toHaveLength(1);
     expect(p.rooms[0].variant).toBe(p.rooms[0].variants[0].id);
+  });
+});
+
+describe('example project', () => {
+  it('tiles every surface it enables, in every variant, with every tile of the library', () => {
+    const p = defaultProject();
+    const used = new Set<string>();
+    for (const room of p.rooms)
+      for (const v of room.variants)
+        for (const s of surfaces(withVariant(room, v.id))) {
+          if (!s.surface.enabled) continue;
+          const counts = countTiles([computeLayout(s, p.tiles)], p.tiles, p.settings);
+          expect(counts.length).toBeGreaterThan(0);
+          for (const c of counts) used.add(c.tile.id);
+        }
+    expect([...used].sort()).toEqual(p.tiles.map((t) => t.id).sort());
+    expect(JSON.parse(JSON.stringify(normalizeProject(JSON.parse(JSON.stringify(p)))))).toEqual(JSON.parse(JSON.stringify(p)));
+  });
+});
+
+describe('holes', () => {
+  it('older projects get a kind for each hole: obstacles on the floor, doors at the foot of a wall', () => {
+    const room = newRoom('R', 300, 200);
+    room.floor.holes.push({ id: 'a', name: 'Tray', x: 0, y: 0, w: 80, h: 80 } as never);
+    room.walls[0].holes.push({ id: 'b', name: 'D', x: 10, y: 0, w: 80, h: 200 } as never, { id: 'c', name: 'W', x: 150, y: 90, w: 80, h: 60 } as never);
+    const r = normalizeProject({ tiles: [], rooms: [room] }).rooms[0];
+    expect(r.floor.holes[0].kind).toBe('obstacle');
+    expect(r.walls[0].holes.map((h) => h.kind)).toEqual(['door', 'window']);
+  });
+});
+
+describe('tile library files', () => {
+  it('adds new tiles, updates those from the same library and leaves out identical ones', () => {
+    const p = defaultProject();
+    const lib = readLibrary(JSON.parse(JSON.stringify(libraryFile(p.tiles))));
+    lib[0].color = '#123456';
+    lib.push(newTile({ name: 'Brand new' }));
+    lib.push({ ...p.tiles[1], id: 'other-id' });
+    const into = defaultProject().tiles.concat(p.tiles.slice(0, 3).map((t) => ({ ...t })));
+    const before = into.length;
+    expect(mergeTiles(into, lib)).toEqual({ added: 1, updated: 1, same: lib.length - 2 });
+    expect(into.length).toBe(before + 1);
+    expect(into.find((t) => t.id === p.tiles[0].id)!.color).toBe('#123456');
+  });
+
+  it('reads the tiles of a project too, and refuses anything else', () => {
+    const p = defaultProject();
+    expect(readLibrary(JSON.parse(JSON.stringify(p))).map((t) => t.id)).toEqual(p.tiles.map((t) => t.id));
+    expect(() => readLibrary({ hello: 1 })).toThrow();
   });
 });

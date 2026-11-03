@@ -2,7 +2,7 @@
 // and pan. Everything is drawn in pixels, so strokes and labels keep their size.
 
 import type { BBox, Multi, Ring, Vec } from '../core/geometry';
-import { locale } from './i18n.svelte';
+import { areaUnit, CM_PER_INCH, imperial, locale } from './i18n.svelte';
 
 export class View {
   w = $state(800);
@@ -50,13 +50,29 @@ export class View {
   }
 }
 
-/** A length in cm as people write it: no needless decimals. */
-export function cm(x: number, digits = 1): string {
+/** A number as people write it: no needless decimals. */
+export function num(x: number, digits = 1): string {
   return (+x.toFixed(digits)).toLocaleString(locale());
 }
 
-export function m2(cm2: number): string {
-  return (cm2 / 10000).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const EIGHTHS = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+
+/** A length in cm for the drawings, without its unit in metric ("400") and in feet and inches
+ *  to the nearest eighth in imperial ("13′ 1½″", "9¾″"). */
+export function len(x: number): string {
+  if (!imperial()) return num(x);
+  const eighths = Math.round((Math.abs(x) / CM_PER_INCH) * 8);
+  const ft = Math.floor(eighths / 96);
+  const rest = eighths - ft * 96;
+  const inches = `${Math.floor(rest / 8) || (rest % 8 ? '' : 0)}${EIGHTHS[rest % 8]}″`;
+  return (x < 0 ? '−' : '') + (ft ? (rest ? `${ft}′ ${inches}` : `${ft}′`) : inches);
+}
+
+/** An area in cm², with its unit unless told not to: "4.32 m²" or "46.5 ft²". */
+export function area(cm2: number, unit = true): string {
+  const digits = imperial() ? 1 : 2;
+  const v = (cm2 / (imperial() ? (CM_PER_INCH * 12) ** 2 : 10000)).toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return unit ? `${v} ${areaUnit()}` : v;
 }
 
 /** Where to write the length of each side: outside the middle of the side, along it. */

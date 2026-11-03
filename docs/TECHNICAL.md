@@ -13,12 +13,14 @@ backend reads and writes the project file.
 - **`src/core`** is pure TypeScript: the model, the geometry, the layout of each surface
   and the counting. It has no DOM and no interface words, and is covered by unit tests.
 - **`src/ui`** holds the Svelte components, the application state (open project, undo and
-  redo, autosave), storage, and the translations.
+  redo, unsaved changes), storage, and the translations.
 - **`tiny/backend`** is the desktop backend, run by txiki.js.
 
 The whole project is one plain JSON object in a Svelte `$state`. Every change is
 serialised after a 350 ms pause: if it differs from the last snapshot, it becomes an undo
-step and is saved. Undo and redo swap whole snapshots.
+step. Undo and redo swap whole snapshots. Nothing is written until the user saves: the
+project has unsaved changes while its JSON differs from the one last saved or opened.
+Opening a project, or starting a new one, starts a new undo history.
 
 Layouts are computed from the model on demand (`computeLayout`) and never stored. A
 surface's counts are computed after a short pause, so painting stays responsive on large
@@ -103,22 +105,39 @@ inside.
 ## File format
 
 A project is a `.tilehero` file: UTF-8 JSON of the `Project` type in `src/core/model.ts`
-(`version: 1`), with the tiles, the rooms and the settings (waste, offcut reuse). Ids
+(`version: 1`), with the tiles, the rooms and the settings (waste, offcut reuse). A tile
+library on its own is a `.tilelib` file: `{ "kind": "tilehero-tiles", "version": 1,
+"tiles": [...] }`. Importing tiles (`mergeTiles`) adds new ones, gives a tile with the
+same id (from the same library) the library's details, and leaves out identical ones; it
+also takes the tiles of a `.tilehero` project. Ids
 are random strings. `normalizeProject` reads older files: it fills in fields added later
 (for example, variants) and refuses files that are not projects.
 
 ## Storage
 
-- **Browser:** the project is kept in `localStorage` under `tilehero.project`, written
-  after every change. **Export** downloads it as a `.tilehero` file; **Import…** reads
-  one and replaces the project (undoable).
-- **Desktop app:** the project is a file, `~/Documents/TileHero/Project.tilehero` until
-  another is chosen. **Save as…** writes a copy and goes on saving there; **Open…** switches
-  to another file. The path is remembered in TinyJS's store (`projectPath`). The backend
+- **Browser:** **Save** writes the project to `localStorage` under `tilehero.project`.
+  **Export** downloads it as a `.tilehero` file; **Import…** reads one. Leaving the page
+  with unsaved changes triggers the browser's `beforeunload` warning.
+- **Desktop app:** the project is a file. **Save** writes it (asking where, the first
+  time); **Save as…** writes a copy and goes on saving there; **Open…**, or a file opened
+  from Finder or the Dock (`onOpenFiles`), switches to another file. The path is
+  remembered in TinyJS's store (`projectPath`) and reopened at launch (older versions'
+  `~/Documents/TileHero/Project.tilehero` or `Progetto.tilehero` if none). The backend
   writes to a temporary file and renames it, so a failed write never leaves half a
   project.
+- **Quitting the desktop app:** TinyJS has no hook to veto a quit. The app adds its own
+  Quit item with ⌘Q to the application menu, above the stock one, so the shortcut reaches
+  it first; it asks to save unsaved changes before calling `tiny.quit()`. The stock Quit
+  item (clicked with the mouse), the window's close button and logging out still quit
+  directly.
+- **Unsaved changes on the desktop:** since a quit can't always be stopped, every undo step with
+  unsaved changes is also written to `Unsaved.tilehero` in the app's data folder (with
+  the project's path and the time), and removed when the changes are saved or discarded.
+  At launch, if it is there, it replaces the project read from disk, still unsaved.
 - The interface language is remembered in `localStorage` (`tilehero:lang`); by default it
   follows the browser's language (Italian if it is Italian, English otherwise).
+- So are the units (`tilehero:units`, metric by default). They only change what is shown
+  and typed: the project is always in centimetres, whatever the units.
 
 ## Distribution
 

@@ -1,10 +1,10 @@
 <!-- Draggable vertices of a polygon, drawn inside a Canvas. Drags snap to whole
-     centimetres and to the neighbours' x or y (hold Alt for a free drag); the + in the
+     centimetres (inches with imperial units) and to the neighbours' x or y (hold Alt for a free drag); the + in the
      middle of a side adds a vertex there, double-clicking a vertex removes it. -->
 <svelte:options namespace="svg" />
 
 <script lang="ts">
-  import { t } from './i18n.svelte';
+  import { CM_PER_INCH, imperial, t } from './i18n.svelte';
   import type { Vec } from '../core/geometry';
   import type { View } from './view.svelte';
 
@@ -41,7 +41,8 @@
     const w = toWorld(e);
     let p: Vec = [w[0] + drag.off[0], w[1] + drag.off[1]];
     if (!e.altKey) {
-      p = [Math.round(p[0]), Math.round(p[1])];
+      const u = imperial() ? CM_PER_INCH : 1;
+      p = [Math.round(p[0] / u) * u, Math.round(p[1] / u) * u];
       const tol = 8 / view.s;
       const n = points.length;
       for (const q of [points[(drag.i - 1 + n) % n], points[(drag.i + 1) % n]]) {

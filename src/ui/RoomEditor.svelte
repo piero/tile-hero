@@ -11,7 +11,7 @@
   import { app } from './state.svelte';
   import Toggle3D from './Toggle3D.svelte';
   import Num from './Num.svelte';
-  import { cm, m2, sideLabels, View } from './view.svelte';
+  import { area, len, num, sideLabels, View } from './view.svelte';
 
   let { room }: { room: Room } = $props();
 
@@ -65,14 +65,14 @@
     <Toggle3D />
     <label>{t('room.name')} <input bind:value={room.name} /></label>
     <label title={t('room.wallHeightHelp')}>
-      {t('room.wallHeight')} <Num bind:value={room.wallHeight} min={1} unit="cm" />
+      {t('room.wallHeight')} <Num bind:value={room.wallHeight} min={1} len="cm" unit="cm" />
     </label>
-    <span class="muted">{t('room.area', { area: m2(roomArea(room)) })}</span>
+    <span class="muted">{t('room.area', { area: area(roomArea(room)) })}</span>
     <span class="sep"></span>
     <span class="preset">
       {t('room.newShape')}
-      <Num bind:value={presetW} min={10} unit="×" width="52px" />
-      <Num bind:value={presetH} min={10} unit="cm" width="52px" />
+      <Num bind:value={presetW} min={10} len="cm" unit="×" width="52px" />
+      <Num bind:value={presetH} min={10} len="cm" unit="cm" width="52px" />
       <button onclick={() => preset('rect')}>{t('room.rect')}</button>
       <button onclick={() => preset('L')}>{t('room.L')}</button>
     </span>
@@ -86,7 +86,7 @@
       <Canvas bind:this={canvas} {view} {fitBox} {fitKey}>
         <path class="floor" d={view.ringPath(ring)} />
         {#each dims as l, i (i)}
-          <text class="dim" x={l.x} y={l.y} transform="rotate({l.rot} {l.x} {l.y - 4})">{cm(sides[i])}</text>
+          <text class="dim" x={l.x} y={l.y} transform="rotate({l.rot} {l.x} {l.y - 4})">{len(sides[i])}</text>
         {/each}
         <Handles {view} points={ring} {move} toWorld={(e) => canvas.world(e)} {insert} {remove} {labels} {selected} onselect={(i) => (selected = i)} />
       </Canvas>
@@ -107,11 +107,11 @@
                 {#if i >= 1 && i < n - 1}
                   <Num value={angles[i]} min={1} max={359} step={1} unit="°" width="52px" onchange={(v) => setInteriorAngle(room.points, i, v)} />
                 {:else}
-                  <span class="muted" title={t('room.derived')}>{cm(angles[i])}°</span>
+                  <span class="muted" title={t('room.derived')}>{num(angles[i])}°</span>
                 {/if}
               </td>
               <td class="nowrap">{labels[i]}–{labels[(i + 1) % n]}</td>
-              <td class="num"><Num value={sides[i]} min={0.5} step={1} unit="cm" width="60px" onchange={(v) => setSideLength(room.points, i, v)} /></td>
+              <td class="num"><Num value={sides[i]} min={0.5} step={1} len="cm" unit="cm" width="60px" onchange={(v) => setSideLength(room.points, i, v)} /></td>
               <td class="act">
                 <button class="icon" title={t('room.insert')} onclick={() => insert(i)}>+</button>
                 <button class="icon" title={t('room.removeVertex')} disabled={n <= 3} onclick={() => remove(i)}>✕</button>

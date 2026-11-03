@@ -10,7 +10,7 @@
   import Num from './Num.svelte';
   import PurchaseTable from './PurchaseTable.svelte';
   import { app } from './state.svelte';
-  import { m2 } from './view.svelte';
+  import { area } from './view.svelte';
 
   interface SurfaceRow {
     surfaceId: string;
@@ -126,7 +126,7 @@
     <section class="room" id="room-{r.roomId}">
       <div class="room-head">
         <h2>{r.name}</h2>
-        <span class="muted">{tn('sum.roomInfo', shown.surfaces.length, { area: m2(shown.area) })}{many ? t('sum.variants', { n: r.variants.length }) : ''}</span>
+        <span class="muted">{tn('sum.roomInfo', shown.surfaces.length, { area: area(shown.area) })}{many ? t('sum.variants', { n: r.variants.length }) : ''}</span>
       </div>
       {#if many}
         {@const fewest = Math.min(...r.variants.map((v) => totals(v.counts).tiles))}
@@ -150,10 +150,10 @@
                   <b>{v.name}</b>
                   {#if v.id === r.active}<span class="badge" title={t('sum.activeHelp')}>{t('sum.active')}</span>{/if}
                 </td>
-                <td class="num">{m2(v.area)} m²</td>
+                <td class="num">{area(v.area)}</td>
                 <td>
                   {#each v.counts as c (c.tile.id)}
-                    <span class="chip"><span class="swatch" style:background={c.tile.color}></span> {c.tile.name}: <b>{m2(c.area)} m²</b> · {t('sum.pcs', { n: c.total })} · {t('sum.boxesShort', { n: c.boxes })}</span>
+                    <span class="chip"><span class="swatch" style:background={c.tile.color}></span> {c.tile.name}: <b>{area(c.area)}</b> · {t('sum.pcs', { n: c.total })} · {t('sum.boxesShort', { n: c.boxes })}</span>
                   {:else}
                     <span class="muted">{t('sum.none')}</span>
                   {/each}
@@ -181,10 +181,10 @@
             {#each shown.surfaces as s (s.surfaceId)}
               <tr>
                 <td>{s.name}</td>
-                <td class="num">{m2(s.area)} m²</td>
+                <td class="num">{area(s.area)}</td>
                 <td>
                   {#each s.counts as c (c.tile.id)}
-                    <span class="chip"><span class="swatch" style:background={c.tile.color}></span> {c.tile.name}: <b>{m2(c.area)} m²</b> · <b>{t('sum.pcs', { n: c.total })}</b></span>
+                    <span class="chip"><span class="swatch" style:background={c.tile.color}></span> {c.tile.name}: <b>{area(c.area)}</b> · <b>{t('sum.pcs', { n: c.total })}</b></span>
                   {:else}
                     <span class="muted">{t('sum.none')}</span>
                   {/each}

@@ -9,7 +9,7 @@
   import RoomEditor from './RoomEditor.svelte';
   import { app } from './state.svelte';
   import SurfaceEditor from './SurfaceEditor.svelte';
-  import { m2 } from './view.svelte';
+  import { area } from './view.svelte';
 
   const room = $derived(app.room);
   const all = $derived(room ? surfaces(room) : []);
@@ -106,7 +106,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="item" class:sel={open && !app.surfaceId} onclick={() => select(r)}>
           <span class="name">{r.name}</span>
-          <span class="muted small">{m2(roomArea(r))} m²</span>
+          <span class="muted small">{area(roomArea(r))}</span>
           {#if open}
             <button class="icon" title={t('rooms.duplicate')} onclick={(e) => { e.stopPropagation(); duplicate(r); }}>⧉</button>
             <button class="icon" title={t('rooms.delete')} onclick={(e) => { e.stopPropagation(); remove(r); }}>✕</button>
@@ -145,11 +145,6 @@
           </div>
           <div class="section">
             <div class="label"><span>{t('rooms.surfaces')}</span></div>
-            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <div class="item sub" class:sel={!app.surfaceId} onclick={() => select(r)}>
-              <span class="ico">⬠</span>
-              <span class="name">{t('rooms.shape')}</span>
-            </div>
             {#each list as s (s.surface.id)}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
               <div class="item sub" class:sel={s.surface.id === app.surfaceId} onclick={() => select(r, s.surface.id)}>
@@ -158,6 +153,11 @@
                 <button class="icon rm" title={t('rooms.removeSurface')} onclick={(e) => { e.stopPropagation(); removeSurface(s); }}>✕</button>
               </div>
             {/each}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div class="item sub" class:sel={!app.surfaceId} onclick={() => select(r)}>
+              <span class="ico">⬠</span>
+              <span class="name">{t('rooms.shape')}</span>
+            </div>
             {#if addable.length}
               <select
                 class="add"

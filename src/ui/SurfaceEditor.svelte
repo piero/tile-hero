@@ -13,13 +13,13 @@
   import Canvas from './Canvas.svelte';
   import Handles from './Handles.svelte';
   import Help from './Help.svelte';
-  import { describeTile, motifName, patternName, shapeName, surfaceName, t, tn, type Key } from './i18n.svelte';
+  import { areaUnit, describeTile, lenValue, motifName, patternName, shapeName, surfaceName, t, tn, type Key } from './i18n.svelte';
   import Lazy3D from './Lazy3D.svelte';
   import Toggle3D from './Toggle3D.svelte';
   import Num from './Num.svelte';
   import { app } from './state.svelte';
   import TileIcon from './TileIcon.svelte';
-  import { cm, m2, sideLabels, View } from './view.svelte';
+  import { area, len, sideLabels, View } from './view.svelte';
 
   let { room, surfaceId }: { room: Room; surfaceId: string } = $props();
 
@@ -204,7 +204,8 @@
       window: { name: t('hole.window'), w: 100, h: 120, y: b.minY + 100 },
       rect: { name: t(info.kind === 'floor' ? 'hole.obstacle' : 'hole.opening'), w: 60, h: 60, y: (b.minY + b.maxY) / 2 - 30 },
     }[kind];
-    const h: Hole = { id: uid('h'), name: presets.name, x: Math.round(cx - presets.w / 2), y: Math.round(presets.y), w: presets.w, h: presets.h };
+    const holeKind = info.kind === 'floor' ? 'obstacle' : kind === 'rect' ? 'opening' : kind;
+    const h: Hole = { id: uid('h'), name: presets.name, kind: holeKind, x: Math.round(cx - presets.w / 2), y: Math.round(presets.y), w: presets.w, h: presets.h };
     surface.holes.push(h);
     holeId = h.id;
   }
@@ -419,7 +420,7 @@
 
         <polygon class="outline" points={view.points(info.outline)} />
         {#each dims as l, i (i)}
-          <text class="dim" x={l.x} y={l.y} transform="rotate({l.rot} {l.x} {l.y - 4})">{cm(Math.hypot(info.outline[(i + 1) % info.outline.length][0] - info.outline[i][0], info.outline[(i + 1) % info.outline.length][1] - info.outline[i][1]))}</text>
+          <text class="dim" x={l.x} y={l.y} transform="rotate({l.rot} {l.x} {l.y - 4})">{len(Math.hypot(info.outline[(i + 1) % info.outline.length][0] - info.outline[i][0], info.outline[(i + 1) % info.outline.length][1] - info.outline[i][1]))}</text>
         {/each}
 
         {#each layout.zones as zl (zl.zone.id)}
@@ -484,7 +485,7 @@
   <aside>
     <div class="title">
       <h2>{name}</h2>
-      <span class="muted">{room.variants.length > 1 ? `${activeVariant(room).name} · ` : ''}{t('editor.net', { area: m2(layout.area) })}</span>
+      <span class="muted">{room.variants.length > 1 ? `${activeVariant(room).name} · ` : ''}{t('editor.net', { area: area(layout.area) })}</span>
     </div>
     {#if info.wall}
       {@const wall = info.wall}
@@ -495,9 +496,9 @@
         {:else}
           <label title={t('editor.tiledHeight')}>
             {t('editor.height')}
-            <Num value={wall.height ?? room.wallHeight} min={1} unit="cm" onchange={(v) => (wall.height = v)} />
+            <Num value={wall.height ?? room.wallHeight} min={1} len="cm" unit="cm" onchange={(v) => (wall.height = v)} />
           </label>
-          {#if wall.height !== null}<button class="icon" title={t('editor.roomHeight', { h: room.wallHeight })} onclick={() => (wall.height = null)}>↺</button>{/if}
+          {#if wall.height !== null}<button class="icon" title={t('editor.roomHeight', { h: lenValue(room.wallHeight) })} onclick={() => (wall.height = null)}>↺</button>{/if}
           <button onclick={() => customShape(true)} title={t('editor.freeShapeHelp')}>{t('editor.freeShape')}</button>
         {/if}
       </div>
@@ -536,7 +537,7 @@
               {/each}
             </span>
             <span class="zname">{z.name} <span class="muted small">{label(z)}</span></span>
-            <span class="muted small">{zl ? m2(zl.area) : '0'} m²</span>
+            <span class="muted small">{area(zl ? zl.area : 0)}</span>
             <button class="icon" title={t('editor.up')} disabled={i === surface.zones.length - 1} onclick={(e) => { e.stopPropagation(); moveZone(i, 1); }}>↑</button>
             <button class="icon" title={t('editor.down')} disabled={i === 0} onclick={(e) => { e.stopPropagation(); moveZone(i, -1); }}>↓</button>
             <button class="icon" title={t('editor.deleteZone')} onclick={(e) => { e.stopPropagation(); removeZone(i); }}>✕</button>
@@ -559,7 +560,7 @@
         {#if zone.region.kind === 'border'}
           {@const region = zone.region}
           <div class="row">
-            <label>{t('editor.width')} <Num bind:value={region.width} min={0.5} digits={2} unit="cm" /></label>
+            <label>{t('editor.width')} <Num bind:value={region.width} min={0.5} digits={2} len="cm" unit="cm" /></label>
             {#if zoneTile}
               {#each [1, 2, 3] as n (n)}
                 <button class="small-btn" title={tn('editor.rowsHelp', n)} onclick={() => (region.width = rows(zone, n))}>{tn('editor.rows', n)}</button>
@@ -673,11 +674,11 @@
                 {#each [0, 45, 90] as a (a)}<button class:on={zone.grid.rotation === a} onclick={() => (zone.grid.rotation = a)}>{a}°</button>{/each}
               </span>
               <span>{t('editor.grout')}</span>
-              <Num bind:value={zone.grid.grout} min={0} max={50} step={0.5} factor={10} unit="mm" width="48px" />
+              <Num bind:value={zone.grid.grout} min={0} max={50} step={0.5} factor={10} len="mm" unit="mm" width="48px" />
               <span>{t('editor.origin')}</span>
               <span class="row tight">
-                <Num bind:value={zone.grid.originX} step={0.5} digits={2} unit="x" width="52px" />
-                <Num bind:value={zone.grid.originY} step={0.5} digits={2} unit="y cm" width="52px" />
+                <Num bind:value={zone.grid.originX} step={0.5} digits={2} len="cm" unit="x" width="52px" />
+                <Num bind:value={zone.grid.originY} step={0.5} digits={2} len="cm" unit="y cm" width="52px" />
               </span>
               <span></span>
               <span class="row tight">
@@ -697,18 +698,25 @@
       <div class="hole-row" class:sel={h.id === holeId} onclick={() => (holeId = h.id)}>
         <div class="row tight">
           <input class="hname" bind:value={h.name} />
+          {#if info.kind === 'wall'}
+            <select class="hkind" bind:value={h.kind} title={t('editor.holeKind')}>
+              <option value="door">{t('hole.door')}</option>
+              <option value="window">{t('hole.window')}</option>
+              <option value="opening">{t('hole.opening')}</option>
+            </select>
+          {/if}
           <button class="icon" title={t('editor.delete')} onclick={() => surface.holes.splice(i, 1)}>✕</button>
         </div>
         <div class="hgrid">
           <span class="muted small">{t(info.kind === 'wall' ? 'editor.fromLeftGround' : 'editor.position')}</span>
           <span class="row tight">
-            <Num bind:value={h.x} step={1} unit="," width="50px" title={t('editor.fromLeft')} />
-            <Num bind:value={h.y} step={1} unit="cm" width="50px" title={t(info.kind === 'wall' ? 'editor.fromFloor' : 'editor.fromBottom')} />
+            <Num bind:value={h.x} step={1} len="cm" unit="," width="50px" title={t('editor.fromLeft')} />
+            <Num bind:value={h.y} step={1} len="cm" unit="cm" width="50px" title={t(info.kind === 'wall' ? 'editor.fromFloor' : 'editor.fromBottom')} />
           </span>
           <span class="muted small">{t('editor.widthHeight')}</span>
           <span class="row tight">
-            <Num bind:value={h.w} min={1} step={1} unit="×" width="50px" title={t('editor.widthCm')} />
-            <Num bind:value={h.h} min={1} step={1} unit="cm" width="50px" title={t('editor.heightCm')} />
+            <Num bind:value={h.w} min={1} step={1} len="cm" unit="×" width="50px" title={t('editor.widthCm')} />
+            <Num bind:value={h.h} min={1} step={1} len="cm" unit="cm" width="50px" title={t('editor.heightCm')} />
           </span>
         </div>
       </div>
@@ -724,12 +732,12 @@
     <h2>{t('editor.counts')} <Help text={t('editor.totalNote', { reuse: app.project.settings.reuseOffcuts ? t('editor.reusing') : '', waste: app.project.settings.waste })} /></h2>
     {#if counts.length}
       <table class="data counts">
-        <thead><tr><th></th><th class="num">m²</th><th class="num" title={t('editor.fullHelp')}>{t('editor.full')}</th><th class="num" title={t('editor.cutsHelp')}>{t('editor.cuts')}</th><th class="num" title={t('editor.totalHelp')}>{t('editor.total')}</th></tr></thead>
+        <thead><tr><th></th><th class="num">{areaUnit()}</th><th class="num" title={t('editor.fullHelp')}>{t('editor.full')}</th><th class="num" title={t('editor.cutsHelp')}>{t('editor.cuts')}</th><th class="num" title={t('editor.totalHelp')}>{t('editor.total')}</th></tr></thead>
         <tbody>
           {#each counts as c (c.tile.id)}
             <tr>
               <td><span class="row tight"><TileIcon tile={c.tile} size={16} /> {c.tile.name}</span></td>
-              <td class="num">{m2(c.area)}</td>
+              <td class="num">{area(c.area, false)}</td>
               <td class="num">{c.full}</td>
               <td class="num" title={t('editor.cutsOf', { cuts: c.cuts, tiles: c.cutTiles })}>{c.cuts}</td>
               <td class="num"><b>{c.total}</b></td>
@@ -1020,6 +1028,9 @@
   }
   .hname {
     flex: 1;
+  }
+  .hkind {
+    font-size: 12px;
   }
   .hgrid {
     display: grid;

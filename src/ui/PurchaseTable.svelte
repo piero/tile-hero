@@ -3,7 +3,7 @@
   import { totals, type TileCount } from '../core/count';
   import { t } from './i18n.svelte';
   import TileIcon from './TileIcon.svelte';
-  import { m2 } from './view.svelte';
+  import { area } from './view.svelte';
 
   let { counts, empty = '' }: { counts: TileCount[]; empty?: string } = $props();
 
@@ -38,7 +38,7 @@
         <td><TileIcon tile={c.tile} size={22} /></td>
         <td>{c.tile.name}</td>
         <td class="muted">{[c.tile.brand, c.tile.model].filter(Boolean).join(' · ')}</td>
-        <td class="num">{m2(c.area)} m²</td>
+        <td class="num">{area(c.area)}</td>
         <td class="num">{c.full}</td>
         <td class="num">{c.cuts}</td>
         <td class="num">{c.cutTiles}</td>
@@ -55,7 +55,7 @@
       <tr>
         <td></td>
         <td colspan="2"><b>{t('buy.sum')}</b></td>
-        <td class="num"><b>{m2(sum.area)} m²</b></td>
+        <td class="num"><b>{area(sum.area)}</b></td>
         <td colspan="4"></td>
         <td class="num"><b>{sum.tiles}</b></td>
         <td class="num"><b>{sum.boxes}</b></td>

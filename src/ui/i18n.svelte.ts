@@ -17,22 +17,37 @@ const en = {
   'app.redo': 'Redo (⇧⌘Z)',
   'app.new': 'New',
   'app.example': 'Example',
-  'app.exampleHelp': 'A bathroom with hexagons and a border',
+  'app.exampleHelp': 'A bathroom with two variants and tiled walls, and an L-shaped kitchen',
   'app.open': 'Open…',
   'app.import': 'Import…',
+  'app.save': 'Save',
+  'app.saveHelp': 'Save (⌘S)',
   'app.saveAs': 'Save as…',
   'app.export': 'Export',
-  'app.savedIn': 'Saved in: {where}',
+  'app.exportHelp': 'Download a copy as a .tilehero file',
+  'app.untitled': 'Untitled',
+  'app.unsaved': 'Unsaved changes',
+  'app.unsavedHelp': 'Changes are not saved until you click Save (⌘S).',
+  'app.discard': 'Discard the unsaved changes to “{name}”?',
+  'app.quit': 'Quit {app}',
+  'app.file': 'File',
+  'app.quitAsk': 'Save the changes to “{name}” before quitting?',
+  'app.quitDetail': 'If you don’t save them, they will be lost.',
+  'app.dontSave': 'Don’t save',
+  'app.cancel': 'Cancel',
+  'app.recovered': 'Recovered the changes not saved when the app was last closed ({time}). Save them to keep them.',
   'app.language': 'Language',
-  'app.confirmNew': 'Start a new project?',
-  'app.confirmExample': 'Open the example project?',
-  'app.replaceDesktop': 'The current project stays in its file only if you saved it with “Save as…”.',
-  'app.replaceWeb': 'The current project will be replaced (you can undo with ⌘Z).',
+  'app.units': 'Units',
+  'units.metric': 'Metric (cm, m²)',
+  'units.imperial': 'Imperial (in, ft²)',
   'where.browser': 'browser storage',
   'error.notProject': 'The file is not a Tile Hero project.',
+  'error.notLibrary': 'The file is neither a tile library nor a Tile Hero project.',
   'error.read': 'Could not read the project: {msg}',
   'error.save': 'Could not save: {msg}',
+  'error.draft': 'Could not keep a copy of the unsaved changes: {msg}',
   'file.name': 'Project',
+  'file.library': 'Tile library',
 
   // Sample project
   'sample.room': 'Bathroom',
@@ -42,6 +57,16 @@ const en = {
   'sample.oak': 'Oak plank 60×15',
   'sample.white': 'White hexagon 15',
   'sample.green': 'Green hexagon 15',
+  'sample.black': 'Black hexagon 15',
+  'sample.metroWhite': 'White metro 20×10',
+  'sample.metroGreen': 'Green metro 20×10',
+  'sample.kitchen': 'Kitchen',
+  'sample.band': 'Band',
+  'sample.backsplash': 'Backsplash',
+  'sample.flowers': 'Hexagon flowers',
+  'sample.checkerboard': 'Checkerboard',
+  'sample.shower': 'Shower tray',
+  'sample.island': 'Island',
   'sample.brand': 'Example',
   'sample.stone': 'Stone',
   'sample.wood': 'Wood',
@@ -55,8 +80,8 @@ const en = {
   'pattern.offset': 'Offset',
   'pattern.herringbone': 'Herringbone',
   'pattern.hex': 'Hexagonal',
-  'tile.hex': 'hexagon, side {side} cm',
-  'tile.size': '{w}×{h} cm',
+  'tile.hex': 'hexagon, side {side} {u}',
+  'tile.size': '{w}×{h} {u}',
   'motif.flowers': 'Flowers',
   'motif.flowers.tile': 'Petals',
   'motif.flowers.fill': 'Centre and background',
@@ -71,6 +96,11 @@ const en = {
   'lib.title': 'Tile library',
   'lib.intro': 'The tiles available to lay. Two tiles with the same shape and size can share a grid (e.g. different colours).',
   'lib.add': '+ Tile',
+  'lib.export': 'Export library…',
+  'lib.exportHelp': 'Save these tiles in a library file (.tilelib), to use them in other projects.',
+  'lib.import': 'Import tiles…',
+  'lib.importHelp': 'Add the tiles of a library file (.tilelib) or of another project (.tilehero). Tiles already here are kept; those that came from the same library take its details.',
+  'lib.imported': 'Tiles imported: {added} added, {updated} updated, {same} already here.',
   'lib.name': 'Name',
   'lib.shape': 'Shape',
   'lib.size': 'Size',
@@ -79,13 +109,13 @@ const en = {
   'lib.brand': 'Brand',
   'lib.model': 'Model',
   'lib.perBox': 'Pieces / box',
-  'lib.m2PerBox': 'm² / box',
-  'lib.width': 'Width (cm)',
-  'lib.height': 'Height (cm)',
-  'lib.side': 'Side (cm)',
+  'lib.m2PerBox': '{a} / box',
+  'lib.width': 'Width ({u})',
+  'lib.height': 'Height ({u})',
+  'lib.side': 'Side ({u})',
   'lib.sideShort': 'side',
-  'lib.hexSide': 'Side of the hexagon (cm)',
-  'lib.hexAcross': 'side · {d} cm across flats',
+  'lib.hexSide': 'Side of the hexagon ({u})',
+  'lib.hexAcross': 'side · {d} {u} across flats',
   'lib.duplicate': 'Duplicate',
   'lib.delete': 'Delete',
   'lib.copy': '{name} (copy)',
@@ -144,7 +174,7 @@ const en = {
   'room.name': 'Name',
   'room.wallHeightHelp': 'Tiled height of the walls, unless set otherwise for a wall',
   'room.wallHeight': 'Wall height',
-  'room.area': 'Area {area} m²',
+  'room.area': 'Area {area}',
   'room.newShape': 'New shape:',
   'room.rect': 'Rectangle',
   'room.L': 'L-shaped',
@@ -177,6 +207,7 @@ const en = {
   'hole.window': 'Window',
   'hole.obstacle': 'Obstacle',
   'hole.opening': 'Opening',
+  'editor.holeKind': 'What it is: how it looks in 3D',
   'wall.confirmRect': 'Go back to the wall’s rectangle?',
   'editor.hidden': 'The zone <b>{name}</b> is hidden',
   'editor.show': 'Show',
@@ -198,12 +229,12 @@ const en = {
   'editor.addCentre': '+ Centre',
   'editor.addDrawn': '+ Drawn zone',
   'editor.bothHint': 'For a border with a different centre, add both.',
-  'editor.net': '{area} m² net',
+  'editor.net': '{area} net',
   'editor.freeShape': 'Free shape',
   'editor.backToRect': 'Back to rectangle',
   'editor.tiledHeight': 'Tiled height',
   'editor.height': 'Height',
-  'editor.roomHeight': 'Use the room’s height ({h} cm)',
+  'editor.roomHeight': 'Use the room’s height ({h} {u})',
   'editor.freeShapeHelp': 'Draw the wall as a polygon (attic, sloping walls…)',
   'editor.zones': 'Zones',
   'editor.showZone': 'Show the zone',
@@ -262,12 +293,12 @@ const en = {
   'editor.delete': 'Delete',
   'editor.fromLeftGround': 'From the left, from the floor',
   'editor.position': 'Position x, y',
-  'editor.fromLeft': 'Distance from the left side (cm)',
-  'editor.fromFloor': 'Height from the floor (cm)',
-  'editor.fromBottom': 'Distance from the bottom side (cm)',
+  'editor.fromLeft': 'Distance from the left side ({u})',
+  'editor.fromFloor': 'Height from the floor ({u})',
+  'editor.fromBottom': 'Distance from the bottom side ({u})',
   'editor.widthHeight': 'Width × height',
-  'editor.widthCm': 'Width (cm)',
-  'editor.heightCm': 'Height (cm)',
+  'editor.widthCm': 'Width ({u})',
+  'editor.heightCm': 'Height ({u})',
   'editor.addDoor': '+ Door',
   'editor.addWindow': '+ Window',
   'editor.addObstacle': '+ Obstacle',
@@ -297,8 +328,8 @@ const en = {
   'sum.computing': '· computing…',
   'sum.noSurfaces': 'No surfaces to tile. Add the floor or the walls of a room.',
   'sum.generalNote': 'Each room counts with its active variant. Offcuts are reused across all surfaces of all rooms: so the total can be lower than the sum of the rooms.',
-  'sum.roomInfo': '{area} m² net · {n} surfaces',
-  'sum.roomInfo.one': '{area} m² net · 1 surface',
+  'sum.roomInfo': '{area} net · {n} surfaces',
+  'sum.roomInfo.one': '{area} net · 1 surface',
   'sum.variants': ' · {n} variants',
   'sum.compare': 'Compare variants',
   'sum.variant': 'Variant',
@@ -351,22 +382,37 @@ const it: Dict = {
   'app.redo': 'Ripeti (⇧⌘Z)',
   'app.new': 'Nuovo',
   'app.example': 'Esempio',
-  'app.exampleHelp': 'Un bagno con esagoni e una fascia perimetrale',
+  'app.exampleHelp': 'Un bagno con due varianti e le pareti piastrellate, e una cucina a L',
   'app.open': 'Apri…',
   'app.import': 'Importa…',
+  'app.save': 'Salva',
+  'app.saveHelp': 'Salva (⌘S)',
   'app.saveAs': 'Salva come…',
   'app.export': 'Esporta',
-  'app.savedIn': 'Salvato in: {where}',
+  'app.exportHelp': 'Scarica una copia come file .tilehero',
+  'app.untitled': 'Senza titolo',
+  'app.unsaved': 'Modifiche non salvate',
+  'app.unsavedHelp': 'Le modifiche non sono salvate finché non fai clic su Salva (⌘S).',
+  'app.discard': 'Scartare le modifiche non salvate a “{name}”?',
+  'app.quit': 'Esci da {app}',
+  'app.file': 'File',
+  'app.quitAsk': 'Salvare le modifiche a “{name}” prima di uscire?',
+  'app.quitDetail': 'Se non le salvi, andranno perse.',
+  'app.dontSave': 'Non salvare',
+  'app.cancel': 'Annulla',
+  'app.recovered': 'Recuperate le modifiche non salvate alla chiusura precedente ({time}). Salvale per tenerle.',
   'app.language': 'Lingua',
-  'app.confirmNew': 'Iniziare un nuovo progetto?',
-  'app.confirmExample': 'Aprire il progetto di esempio?',
-  'app.replaceDesktop': 'Il progetto attuale resta nel suo file solo se lo hai salvato con “Salva come…”.',
-  'app.replaceWeb': 'Il progetto attuale verrà sostituito (puoi annullare con ⌘Z).',
+  'app.units': 'Unità di misura',
+  'units.metric': 'Metriche (cm, m²)',
+  'units.imperial': 'Imperiali (in, ft²)',
   'where.browser': 'memoria del browser',
   'error.notProject': 'Il file non è un progetto Tile Hero.',
+  'error.notLibrary': 'Il file non è né una libreria di piastrelle né un progetto Tile Hero.',
   'error.read': 'Impossibile leggere il progetto: {msg}',
   'error.save': 'Salvataggio non riuscito: {msg}',
+  'error.draft': 'Impossibile conservare una copia delle modifiche non salvate: {msg}',
   'file.name': 'Progetto',
+  'file.library': 'Libreria piastrelle',
 
   'sample.room': 'Bagno',
   'sample.newRoom': 'Stanza {n}',
@@ -375,6 +421,16 @@ const it: Dict = {
   'sample.oak': 'Listone rovere 60×15',
   'sample.white': 'Esagona bianca 15',
   'sample.green': 'Esagona verde 15',
+  'sample.black': 'Esagona nera 15',
+  'sample.metroWhite': 'Diamantato bianco 20×10',
+  'sample.metroGreen': 'Diamantato verde 20×10',
+  'sample.kitchen': 'Cucina',
+  'sample.band': 'Fascia',
+  'sample.backsplash': 'Paraschizzi',
+  'sample.flowers': 'Fiori esagonali',
+  'sample.checkerboard': 'Scacchiera',
+  'sample.shower': 'Piatto doccia',
+  'sample.island': 'Isola',
   'sample.brand': 'Esempio',
   'sample.stone': 'Pietra',
   'sample.wood': 'Legno',
@@ -387,8 +443,8 @@ const it: Dict = {
   'pattern.offset': 'Sfalsata',
   'pattern.herringbone': 'Spina di pesce',
   'pattern.hex': 'Esagonale',
-  'tile.hex': 'esagono lato {side} cm',
-  'tile.size': '{w}×{h} cm',
+  'tile.hex': 'esagono lato {side} {u}',
+  'tile.size': '{w}×{h} {u}',
   'motif.flowers': 'Fiori',
   'motif.flowers.tile': 'Petali',
   'motif.flowers.fill': 'Centro e sfondo',
@@ -402,6 +458,11 @@ const it: Dict = {
   'lib.title': 'Libreria delle piastrelle',
   'lib.intro': 'Le piastrelle disponibili da posare. Due piastrelle con la stessa forma e le stesse misure possono stare nella stessa griglia (es. colori diversi).',
   'lib.add': '+ Piastrella',
+  'lib.export': 'Esporta libreria…',
+  'lib.exportHelp': 'Salva queste piastrelle in un file di libreria (.tilelib), per usarle in altri progetti.',
+  'lib.import': 'Importa piastrelle…',
+  'lib.importHelp': 'Aggiunge le piastrelle di un file di libreria (.tilelib) o di un altro progetto (.tilehero). Le piastrelle già presenti restano; quelle venute dalla stessa libreria ne prendono i dati.',
+  'lib.imported': 'Piastrelle importate: {added} aggiunte, {updated} aggiornate, {same} già presenti.',
   'lib.name': 'Nome',
   'lib.shape': 'Forma',
   'lib.size': 'Misure',
@@ -410,13 +471,13 @@ const it: Dict = {
   'lib.brand': 'Marca',
   'lib.model': 'Modello',
   'lib.perBox': 'Pezzi / confezione',
-  'lib.m2PerBox': 'm² / confezione',
-  'lib.width': 'Larghezza (cm)',
-  'lib.height': 'Altezza (cm)',
-  'lib.side': 'Lato (cm)',
+  'lib.m2PerBox': '{a} / confezione',
+  'lib.width': 'Larghezza ({u})',
+  'lib.height': 'Altezza ({u})',
+  'lib.side': 'Lato ({u})',
   'lib.sideShort': 'lato',
-  'lib.hexSide': "Lato dell'esagono (cm)",
-  'lib.hexAcross': 'lato · {d} cm tra i lati opposti',
+  'lib.hexSide': "Lato dell'esagono ({u})",
+  'lib.hexAcross': 'lato · {d} {u} tra i lati opposti',
   'lib.duplicate': 'Duplica',
   'lib.delete': 'Elimina',
   'lib.copy': '{name} (copia)',
@@ -471,7 +532,7 @@ const it: Dict = {
   'room.name': 'Nome',
   'room.wallHeightHelp': 'Altezza piastrellata delle pareti, salvo diversa indicazione per una parete',
   'room.wallHeight': 'Altezza pareti',
-  'room.area': 'Superficie {area} m²',
+  'room.area': 'Superficie {area}',
   'room.newShape': 'Nuova forma:',
   'room.rect': 'Rettangolo',
   'room.L': 'A L',
@@ -503,6 +564,7 @@ const it: Dict = {
   'hole.window': 'Finestra',
   'hole.obstacle': 'Ostacolo',
   'hole.opening': 'Apertura',
+  'editor.holeKind': 'Che cos’è: come appare in 3D',
   'wall.confirmRect': 'Tornare al rettangolo della parete?',
   'editor.hidden': 'La zona <b>{name}</b> è nascosta',
   'editor.show': 'Mostra',
@@ -524,12 +586,12 @@ const it: Dict = {
   'editor.addCentre': '+ Centro',
   'editor.addDrawn': '+ Zona disegnata',
   'editor.bothHint': 'Per un bordo con un centro diverso, aggiungi entrambi.',
-  'editor.net': '{area} m² netti',
+  'editor.net': '{area} netti',
   'editor.freeShape': 'Forma libera',
   'editor.backToRect': 'Torna al rettangolo',
   'editor.tiledHeight': 'Altezza piastrellata',
   'editor.height': 'Altezza',
-  'editor.roomHeight': "Usa l'altezza della stanza ({h} cm)",
+  'editor.roomHeight': "Usa l'altezza della stanza ({h} {u})",
   'editor.freeShapeHelp': 'Disegna la parete come un poligono (sottotetti, pareti inclinate…)',
   'editor.zones': 'Zone',
   'editor.showZone': 'Mostra la zona',
@@ -588,12 +650,12 @@ const it: Dict = {
   'editor.delete': 'Elimina',
   'editor.fromLeftGround': 'Da sinistra, da terra',
   'editor.position': 'Posizione x, y',
-  'editor.fromLeft': 'Distanza dal lato sinistro (cm)',
-  'editor.fromFloor': 'Altezza dal pavimento (cm)',
-  'editor.fromBottom': 'Distanza dal lato in basso (cm)',
+  'editor.fromLeft': 'Distanza dal lato sinistro ({u})',
+  'editor.fromFloor': 'Altezza dal pavimento ({u})',
+  'editor.fromBottom': 'Distanza dal lato in basso ({u})',
   'editor.widthHeight': 'Larghezza × altezza',
-  'editor.widthCm': 'Larghezza (cm)',
-  'editor.heightCm': 'Altezza (cm)',
+  'editor.widthCm': 'Larghezza ({u})',
+  'editor.heightCm': 'Altezza ({u})',
   'editor.addDoor': '+ Porta',
   'editor.addWindow': '+ Finestra',
   'editor.addObstacle': '+ Ostacolo',
@@ -622,8 +684,8 @@ const it: Dict = {
   'sum.computing': '· calcolo…',
   'sum.noSurfaces': 'Nessuna superficie da piastrellare. Aggiungi il pavimento o le pareti di una stanza.',
   'sum.generalNote': 'Per ogni stanza conta la variante attiva. Gli avanzi dei tagli sono riusati tra tutte le superfici di tutte le stanze: per questo il totale può essere più basso della somma delle stanze.',
-  'sum.roomInfo': '{area} m² netti · {n} superfici',
-  'sum.roomInfo.one': '{area} m² netti · 1 superficie',
+  'sum.roomInfo': '{area} netti · {n} superfici',
+  'sum.roomInfo.one': '{area} netti · 1 superficie',
   'sum.variants': ' · {n} varianti',
   'sum.compare': 'Confronto varianti',
   'sum.variant': 'Variante',
@@ -677,7 +739,37 @@ function detect(): Lang {
   return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('it') ? 'it' : 'en';
 }
 
-export const i18n = $state({ lang: detect() });
+/** Lengths in centimetres and areas in m², or in inches and square feet. The project is always in cm. */
+export type Units = 'metric' | 'imperial';
+const UNITS_KEY = 'tilehero:units';
+
+function detectUnits(): Units {
+  try {
+    if (localStorage.getItem(UNITS_KEY) === 'imperial') return 'imperial';
+  } catch {
+    /* storage unavailable */
+  }
+  return 'metric';
+}
+
+export const i18n = $state({ lang: detect(), units: detectUnits() });
+
+export function setUnits(units: Units) {
+  i18n.units = units;
+  try {
+    localStorage.setItem(UNITS_KEY, units);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export const imperial = () => i18n.units === 'imperial';
+export const CM_PER_INCH = 2.54;
+/** The unit lengths are written in: cm or in. */
+export const lenUnit = () => (imperial() ? 'in' : 'cm');
+export const areaUnit = () => (imperial() ? 'ft²' : 'm²');
+/** A length in cm as a number in the units in use, as in the fields (inches to 1/100). */
+export const lenValue = (x: number) => (imperial() ? +(x / CM_PER_INCH).toFixed(2) : +x.toFixed(1));
 
 export function setLang(lang: Lang) {
   i18n.lang = lang;
@@ -695,8 +787,9 @@ export function tn(key: Key, n: number, params: Record<string, string | number> 
   return t(n === 1 && one in en ? (one as Key) : key, { n, ...params });
 }
 
-/** Translate a key, replacing {name} placeholders with params. */
+/** Translate a key, replacing {name} placeholders with params; {u} and {a} are the units in use. */
 export function t(key: Key, params: Record<string, string | number> = {}): string {
+  params = { u: lenUnit(), a: areaUnit(), ...params };
   const s = DICTS[i18n.lang][key] ?? en[key] ?? key;
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
 }
@@ -714,7 +807,7 @@ export const motifName = (m: MotifKind) => t(`motif.${m}`);
 
 /** Size of a tile as people say it: "30×30 cm", "hexagon, side 15 cm". */
 export function describeTile(tile: Tile): string {
-  const n = (x: number) => +x.toFixed(1);
+  const n = lenValue;
   if (tile.shape === 'hex') return t('tile.hex', { side: n(tile.width) });
   return t('tile.size', { w: n(tile.width), h: n(tile.shape === 'square' ? tile.width : tile.height) });
 }

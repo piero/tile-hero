@@ -1,11 +1,12 @@
 <!-- The tile library: the tiles that can be laid, with what is needed to buy them. -->
 <script lang="ts">
-  import { newTile, tileArea, uid, type TileShape } from '../core/model';
+  import { mergeTiles, newTile, tileArea, uid, type TileShape } from '../core/model';
   import { surfaces } from '../core/rooms';
-  import { cm, m2 } from './view.svelte';
-  import { shapeName, surfaceName, t } from './i18n.svelte';
+  import { area, num } from './view.svelte';
+  import { lenValue, shapeName, surfaceName, t } from './i18n.svelte';
   import Num from './Num.svelte';
   import { app } from './state.svelte';
+  import { exportLibrary, importLibrary } from './storage';
   import TileIcon from './TileIcon.svelte';
 
   const SHAPES: TileShape[] = ['square', 'rect', 'hex'];
@@ -29,6 +30,20 @@
       }
     return out;
   });
+
+  async function importTiles() {
+    try {
+      const incoming = await importLibrary();
+      if (!incoming) return;
+      app.notice = t('lib.imported', mergeTiles(app.project.tiles, incoming));
+    } catch (e) {
+      app.error = (e as Error).message;
+    }
+  }
+
+  function exportTiles() {
+    exportLibrary($state.snapshot(app.project.tiles)).catch((e) => (app.error = (e as Error).message));
+  }
 
   function add() {
     app.project.tiles.push(newTile({ name: t('sample.newTile') }));
@@ -62,7 +77,11 @@
       <h1>{t('lib.title')}</h1>
       <p class="hint">{t('lib.intro')}</p>
     </div>
-    <button class="primary" onclick={add}>{t('lib.add')}</button>
+    <div class="tools">
+      <button onclick={importTiles} title={t('lib.importHelp')}>{t('lib.import')}</button>
+      <button onclick={exportTiles} title={t('lib.exportHelp')} disabled={!tiles.length}>{t('lib.export')}</button>
+      <button class="primary" onclick={add}>{t('lib.add')}</button>
+    </div>
   </header>
 
   <table class="data">
@@ -93,21 +112,21 @@
           </td>
           <td class="dims">
             {#if tile.shape === 'rect'}
-              <Num bind:value={tile.width} min={0.5} unit="×" width="52px" title={t('lib.width')} />
-              <Num bind:value={tile.height} min={0.5} unit="cm" width="52px" title={t('lib.height')} />
+              <Num bind:value={tile.width} min={0.5} len="cm" unit="×" width="52px" title={t('lib.width')} />
+              <Num bind:value={tile.height} min={0.5} len="cm" unit="cm" width="52px" title={t('lib.height')} />
             {:else if tile.shape === 'square'}
-              <Num bind:value={tile.width} min={0.5} unit="cm" width="52px" title={t('lib.side')} /> <span class="muted">{t('lib.sideShort')}</span>
+              <Num bind:value={tile.width} min={0.5} len="cm" unit="cm" width="52px" title={t('lib.side')} /> <span class="muted">{t('lib.sideShort')}</span>
             {:else}
-              <Num bind:value={tile.width} min={0.5} unit="cm" width="52px" title={t('lib.hexSide')} />
-              <span class="muted">{t('lib.hexAcross', { d: cm(Math.sqrt(3) * tile.width) })}</span>
+              <Num bind:value={tile.width} min={0.5} len="cm" unit="cm" width="52px" title={t('lib.hexSide')} />
+              <span class="muted">{t('lib.hexAcross', { d: num(lenValue(Math.sqrt(3) * tile.width), 2) })}</span>
             {/if}
           </td>
           <td><input type="color" bind:value={tile.color} /></td>
-          <td class="num"><Num bind:value={tile.thickness} min={0} step={0.5} unit="mm" width="44px" /></td>
+          <td class="num"><Num bind:value={tile.thickness} min={0} step={0.5} len="mm" unit="mm" width="44px" /></td>
           <td><input bind:value={tile.brand} size="10" /></td>
           <td><input bind:value={tile.model} size="10" /></td>
           <td class="num"><Num bind:value={tile.perBox} min={0} step={1} width="44px" /></td>
-          <td class="num muted">{tile.perBox > 0 ? m2(tileArea(tile) * tile.perBox) : '—'}</td>
+          <td class="num muted">{tile.perBox > 0 ? area(tileArea(tile) * tile.perBox) : '—'}</td>
           <td class="actions">
             <button class="icon" title={t('lib.duplicate')} onclick={() => duplicate(i)}>⧉</button>
             <button class="icon danger" title={t('lib.delete')} onclick={() => remove(i)}>✕</button>
@@ -136,6 +155,11 @@
     justify-content: space-between;
     gap: 20px;
     margin-bottom: 14px;
+  }
+  .tools {
+    display: flex;
+    gap: 8px;
+    flex: none;
   }
   h1 {
     font-size: 20px;

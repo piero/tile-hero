@@ -10,6 +10,7 @@ async function ensureParent(file: string) {
 }
 
 export const api = {
+  remove: async ({ path }: P) => tjs.remove(path),
   // tjs.readFile always returns bytes.
   readText: async ({ path }: P) => new TextDecoder().decode(await tjs.readFile(path)),
   // Written to a temporary file first, so a failed write never leaves half a project.
