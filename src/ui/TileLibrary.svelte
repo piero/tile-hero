@@ -77,14 +77,14 @@
       <h1>{t('lib.title')}</h1>
       <p class="hint">{t('lib.intro')}</p>
     </div>
-    <div class="tools">
+    <div class="tools" data-tour="library-files">
       <button onclick={importTiles} title={t('lib.importHelp')}>{t('lib.import')}</button>
       <button onclick={exportTiles} title={t('lib.exportHelp')} disabled={!tiles.length}>{t('lib.export')}</button>
       <button class="primary" onclick={add}>{t('lib.add')}</button>
     </div>
   </header>
 
-  <table class="data">
+  <table class="data" data-tour="tiles">
     <thead>
       <tr>
         <th></th>

@@ -318,7 +318,7 @@
 
 <div class="editor">
   <div class="main">
-    <div class="toolbar noprint">
+    <div class="toolbar noprint" data-tour="palette">
       <Toggle3D />
       <span class="vsep"></span>
       {#if app.view3d}
@@ -504,7 +504,7 @@
       </div>
     {/if}
 
-    <h2><span class="step">1</span> {t('editor.zones')} <Help text={t('editor.zonesIntro')} /></h2>
+    <h2 data-tour="zones"><span class="step">1</span> {t('editor.zones')} <Help text={t('editor.zonesIntro')} /></h2>
     {#if surface.zones.length}
       <div class="zones">
         {#each [...surface.zones].reverse() as z (z.id)}

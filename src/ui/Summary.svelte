@@ -114,7 +114,7 @@
     </nav>
   {/if}
 
-  <section id="general">
+  <section id="general" data-tour="buy">
     <h2>{t('sum.generalBuy')} {#if busy}<span class="muted">{t('sum.computing')}</span>{/if}</h2>
     <PurchaseTable counts={all} empty={busy ? '' : t('sum.noSurfaces')} />
     <p class="hint">{t('sum.generalNote')}</p>

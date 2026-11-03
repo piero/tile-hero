@@ -95,7 +95,7 @@
 </script>
 
 <div class="rooms">
-  <nav>
+  <nav data-tour="rooms">
     <div class="head">
       <h2>{t('rooms.title')} <Help text={t('rooms.how')} /></h2>
       <button class="icon" title={t('rooms.new')} onclick={addRoom}>＋</button>
@@ -114,7 +114,7 @@
         </div>
         {#if open}
           {@const active = activeVariant(r)}
-          <div class="section">
+          <div class="section" data-tour="variants">
             <div class="label">
               <span>{t('rooms.variants')} <Help text={t('rooms.variantsHelp')} /></span>
               <span class="tools">
@@ -143,7 +143,7 @@
               {/each}
             </div>
           </div>
-          <div class="section">
+          <div class="section" data-tour="surfaces">
             <div class="label"><span>{t('rooms.surfaces')}</span></div>
             {#each list as s (s.surface.id)}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

@@ -79,7 +79,7 @@
   </div>
 
   <div class="body">
-    <div class="plan">
+    <div class="plan" data-tour="shape">
       {#if app.view3d}
         <Lazy3D {room} />
       {:else}

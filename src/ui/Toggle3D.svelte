@@ -4,7 +4,7 @@
   import { app } from './state.svelte';
 </script>
 
-<span class="seg" role="group" aria-label={t('view.label')}>
+<span class="seg" role="group" data-tour="view3d" aria-label={t('view.label')}>
   <button class:on={!app.view3d} onclick={() => (app.view3d = false)} title={t('view.2d')}>2D</button>
   <button class:on={app.view3d} onclick={() => (app.view3d = true)} title={t('view.3d')}>3D</button>
 </span>

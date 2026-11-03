@@ -6,6 +6,9 @@
   import { importProject, isDesktop, openPath, tiny } from './ui/storage';
   import Summary from './ui/Summary.svelte';
   import TileLibrary from './ui/TileLibrary.svelte';
+  import Tour from './ui/Tour.svelte';
+
+  let touring = $state(false);
 
   app.start();
   document.documentElement.lang = i18n.lang;
@@ -142,12 +145,13 @@
         <img src="./tile-hero-256.png" alt="" width="24" height="24" />
         <b>{__APP_NAME__}</b>
       </div>
-      <nav>
+      <nav data-tour="tabs">
         {#each TABS as id (id)}
           <button class:on={app.tab === id} onclick={() => (app.tab = id)}>{t(`tab.${id}`)}</button>
         {/each}
       </nav>
-      <div class="actions">
+      <button class="tour" onclick={() => (touring = true)} title={t('tour.buttonHelp')}>{t('tour.button')}</button>
+      <div class="actions" data-tour="actions">
         <button class="icon" title={t('app.undo')} disabled={!app.canUndo} onclick={() => app.undo()}>↶</button>
         <button class="icon" title={t('app.redo')} disabled={!app.canRedo} onclick={() => app.redo()}>↷</button>
         <span class="sep"></span>
@@ -192,6 +196,7 @@
     {#if app.notice}
       <div class="notice">{app.notice} <button class="icon" onclick={() => (app.notice = '')}>✕</button></div>
     {/if}
+    {#if touring}<Tour onclose={() => (touring = false)} />{/if}
     <main>
       {#if app.tab === 'library'}
         <TileLibrary />
@@ -241,6 +246,9 @@
     background: var(--bg);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
     font-weight: 600;
+  }
+  .tour {
+    font-size: 12px;
   }
   .actions {
     margin-left: auto;

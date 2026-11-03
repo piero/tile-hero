@@ -123,6 +123,7 @@ src/
     SurfaceEditor.svelte   a surface's layout: zones, palette, grid, motifs, openings, counts
     Summary.svelte         summary and shopping list: overall, per room, variants compared
     PurchaseTable.svelte   the shopping list table
+    Tour.svelte            the tutorial: steps that highlight elements marked data-tour="…"
     Toggle3D.svelte, Lazy3D.svelte  2D/3D switch; the 3D view loaded on demand
     View3D.svelte, scene3d.ts       3D view (Three.js)
 tiny/backend/main.ts       TinyJS backend (txiki.js, not Node): reads and writes the project file

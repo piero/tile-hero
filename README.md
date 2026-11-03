@@ -63,6 +63,9 @@ To run the website on your own computer, see the [developer guide](docs/DEVELOPM
 
 ## How to use it
 
+**Tutorial** (next to the page tabs) walks you through the app in a minute; it is best
+with the **Example** project open.
+
 The language and the units (metric: cm and m²; imperial: inches and ft²) are chosen at
 the top right. With imperial units, lengths can be typed as `5' 3 1/2"`, `63.5` or `3/16`. The **?**
 icons explain what is next to them when you hover over them.
