@@ -60,6 +60,18 @@ vectors. The grid is turned and moved by its rotation and origin.
 position: painted cells keep their colour when the grid is moved or turned, and motifs are
 functions of the key.
 
+When the grid moves, turns or changes joint width, cells with no colour of their own come
+into view. `drawingExtender` (`extend.ts`) colours them to continue a drawing made by hand:
+
+- `findRepeat` tries every sublattice up to 72 cells, smallest first, and lets the cells in
+  view vote for the tile of each position. The best trades size against exceptions (at most
+  10% of cells), and its repeat must be seen in view in two directions.
+- A motif under the drawing doesn't count when the drawing painted over it repeats.
+- If nothing repeats, a new cell takes the motif's tile if the zone has a motif and less than
+  half of it is painted over, otherwise the tile of the nearest cell in view.
+- Cells in view when the move starts, or painted by hand, never change. The added ones are
+  listed in the zone's `extended`; once out of view they are worked out again at the next move.
+
 ## Layout
 
 `computeLayout` takes a surface and works out, zone by zone from the top:

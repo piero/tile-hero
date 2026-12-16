@@ -53,6 +53,8 @@ export interface Zone {
   motif?: Motif | null;
   /** Cells painted one by one: cell key → tile id ('' = left empty). */
   paint: Record<string, string>;
+  /** Keys of `paint` added to continue the drawing when the grid moved, not painted by hand. */
+  extended?: string[];
 }
 
 /** What a hole is, for the 3D view: a door, a window, an opening left empty (walls), or
@@ -169,6 +171,30 @@ export function compatible(a: Tile, b: Tile): boolean {
   const close = (x: number, y: number) => Math.abs(x - y) < 0.05;
   if (a.shape === 'rect') return close(a.width, b.width) && close(a.height, b.height);
   return close(a.width, b.width);
+}
+
+/**
+ * Whether `to` can take the place of `from` in the zone's palette: it must share the grid
+ * with the other tiles. A tile on its own can also change size, as the cells keep their keys.
+ */
+export function canReplace(zone: Zone, from: string, to: Tile, tiles: Tile[]): boolean {
+  if (zone.tiles.includes(to.id)) return false;
+  const others = tiles.filter((t) => t.id !== from && zone.tiles.includes(t.id));
+  if (others.length) return others.every((t) => compatible(t, to));
+  return tiles.find((t) => t.id === from)?.shape === to.shape;
+}
+
+/** Puts a tile in the place of another all over the zone: palette, grid, fill, motif, cells. */
+export function replaceTile(zone: Zone, from: string, to: string): void {
+  const swap = (id: string) => (id === from ? to : id);
+  zone.tiles = zone.tiles.map(swap);
+  zone.grid.tileId = swap(zone.grid.tileId);
+  zone.fill = swap(zone.fill);
+  if (zone.motif) {
+    zone.motif.tile = swap(zone.motif.tile);
+    if (zone.motif.centre) zone.motif.centre = swap(zone.motif.centre);
+  }
+  for (const [k, id] of Object.entries(zone.paint)) if (id === from) zone.paint[k] = to;
 }
 
 export function newTile(partial: Partial<Tile> = {}): Tile {

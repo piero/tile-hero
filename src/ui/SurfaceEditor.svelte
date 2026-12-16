@@ -4,9 +4,10 @@
 <script lang="ts">
   import { countTiles, type TileCount } from '../core/count';
   import { add, multiBBox, rad, ringBBox, rotate, type Vec } from '../core/geometry';
+  import { drawingExtender } from '../core/extend';
   import { lattice } from '../core/grid';
   import { computeLayout } from '../core/layout';
-  import { compatible, newZone, patternsFor, tileSize, uid, type Hole, type Room, type Tile, type Zone } from '../core/model';
+  import { canReplace, compatible, newZone, patternsFor, replaceTile, tileSize, uid, type Hole, type Room, type Tile, type Zone } from '../core/model';
   import { MOTIFS, motifsFor, motifTile as motifTileOf, type MotifKind } from '../core/motifs';
   import { findSurface, wallRect } from '../core/rooms';
   import { activeVariant } from '../core/variants';
@@ -135,12 +136,43 @@
     if (brushId === id) brushId = null;
   }
 
+  /** Swaps a tile of the palette for another of the library; the drawing stays. */
+  function swapTile(z: Zone, from: string, to: string) {
+    if (!app.tile(to)) return;
+    const wasBrush = brush === from;
+    replaceTile(z, from, to);
+    if (wasBrush) brushId = to;
+    if (motifTile === from) motifTile = to;
+    if (motifFill === from) motifFill = to;
+    if (motifCentre === from) motifCentre = to;
+  }
+
   function fillZone(z: Zone, id: string) {
     const others = Object.values(z.paint).some((v) => v !== id);
     if (others && !confirm(t(id ? 'zone.confirmFill' : 'zone.confirmEmpty'))) return;
     z.fill = id;
     z.motif = null;
     z.paint = {};
+    z.extended = [];
+  }
+
+  /** Notes the zone's drawing; call the result after moving its grid, to continue the drawing. */
+  function keepDrawing(z: Zone): () => void {
+    const tile = app.tile(z.grid.tileId);
+    const l = app.hiddenZones.has(z.id) ? laid : layout;
+    const zl = l.zones.find((x) => x.zone.id === z.id);
+    if (!tile || !zl?.region.length) return () => {};
+    const { corner } = l;
+    const box = multiBBox(zl.region);
+    const extend = drawingExtender(z, tile, zl.cells);
+    return () => extend(corner, box);
+  }
+
+  /** Changes how the zone's grid lies, continuing the drawing over the cells that appear. */
+  function moveGrid(z: Zone, change: () => void) {
+    const extend = keepDrawing(z);
+    change();
+    extend();
   }
 
   /** Width of n rows of the zone's tile, joints included. */
@@ -192,6 +224,7 @@
     z.fill = ground.id;
     z.motif = middle ? { kind, tile: petal.id, centre: middle.id } : { kind, tile: petal.id };
     z.paint = {};
+    z.extended = [];
   }
 
   // --- holes ---------------------------------------------------------------------
@@ -214,7 +247,7 @@
 
   let painting: { zone: Zone } | null = null;
   let dragHole: { hole: Hole; off: Vec } | null = null;
-  let dragGrid: { zone: Zone; start: Vec; ox: number; oy: number } | null = null;
+  let dragGrid: { zone: Zone; start: Vec; ox: number; oy: number; extend: () => void } | null = null;
 
   function cellAt(e: PointerEvent): { z: number; key: string } | null {
     const el = document.elementFromPoint(e.clientX, e.clientY) as SVGElement | null;
@@ -228,6 +261,7 @@
     const own = (z.motif && motifTileOf(z.motif, key)) ?? z.fill;
     if (brush === own) delete z.paint[key];
     else z.paint[key] = brush;
+    if (z.extended?.includes(key)) z.extended = z.extended.filter((k) => k !== key);
   }
 
   function cellsDown(e: PointerEvent) {
@@ -271,7 +305,7 @@
 
   function gridDown(e: PointerEvent) {
     if (e.button !== 0 || !zone) return;
-    dragGrid = { zone, start: canvas.world(e), ox: zone.grid.originX, oy: zone.grid.originY };
+    dragGrid = { zone, start: canvas.world(e), ox: zone.grid.originX, oy: zone.grid.originY, extend: keepDrawing(zone) };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   }
 
@@ -280,8 +314,13 @@
     const w = canvas.world(e);
     const step = e.altKey ? 0.1 : 0.5;
     const snap = (v: number) => Math.round(v / step) * step;
-    dragGrid.zone.grid.originX = +snap(dragGrid.ox + w[0] - dragGrid.start[0]).toFixed(2);
-    dragGrid.zone.grid.originY = +snap(dragGrid.oy + w[1] - dragGrid.start[1]).toFixed(2);
+    const { grid } = dragGrid.zone;
+    const x = +snap(dragGrid.ox + w[0] - dragGrid.start[0]).toFixed(2);
+    const y = +snap(dragGrid.oy + w[1] - dragGrid.start[1]).toFixed(2);
+    if (x === grid.originX && y === grid.originY) return;
+    grid.originX = x;
+    grid.originY = y;
+    dragGrid.extend();
   }
 
   function up() {
@@ -348,6 +387,7 @@
       {/if}
       <span class="sep"></span>
       {#if !app.view3d}
+        <label class="muted" title={t('editor.highlightZoneHelp')}><input type="checkbox" bind:checked={app.highlightZone} /> {t('editor.highlightZone')}</label>
         <label class="muted"><input type="checkbox" bind:checked={showCuts} /> {t('editor.showCuts')}</label>
         <button title={t('view.fit')} onclick={() => canvas.refit()}>⤢</button>
       {/if}
@@ -387,8 +427,8 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <g class="cells" class:painting={tool === 'paint'} onpointerdown={cellsDown} onpointermove={cellsMove} onpointerup={up} onpointercancel={up}>
           {#each layout.zones as zl, zi (zl.zone.id)}
-            <!-- The other zones are dimmed, unless the selected one is hidden. -->
-            <g class:other={zl.zone.id !== zone?.id && !app.hiddenZones.has(zone?.id ?? '')}>
+            <!-- With the zone highlighted, the others are dimmed, unless the selected one is hidden. -->
+            <g class:other={app.highlightZone && zl.zone.id !== zone?.id && !app.hiddenZones.has(zone?.id ?? '')}>
               {#each zl.cells as c (c.key)}
                 {#if c.full}
                   <polygon data-z={zi} data-k={c.key} class="tile" class:empty={!c.tileId} points={view.points(c.ring)} fill={c.tileId ? tileColor.get(c.tileId) : undefined} />
@@ -405,7 +445,7 @@
           {#if app.hiddenZones.has(zl.zone.id)}<path class="hiddenzone" d={view.path(zl.region)} fill-rule="evenodd" />{/if}
         {/each}
 
-        {#if zone && layout.zones[zoneIndex]}
+        {#if app.highlightZone && zone && layout.zones[zoneIndex]}
           <path class="zonesel" d={view.path(layout.zones[zoneIndex].region)} fill-rule="evenodd" />
         {/if}
 
@@ -576,10 +616,24 @@
         {#if palette.length}
           <div class="palette">
             {#each palette as tile (tile.id)}
+              {@const others = tiles.filter((x) => canReplace(zone, tile.id, x, tiles))}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
               <div class="chip" class:on={brush === tile.id} onclick={() => { brushId = tile.id; tool = 'paint'; }} title={t('editor.paintWith', { name: tile.name })}>
                 <TileIcon {tile} size={22} />
                 <span class="cname">{tile.name}</span>
+                <span class="replace" class:off={!others.length} title={t(others.length ? 'editor.replaceTile' : 'editor.replaceNone')}>
+                  <span aria-hidden="true">⇄</span>
+                  <select
+                    value=""
+                    disabled={!others.length}
+                    aria-label={t('editor.replaceWith', { name: tile.name })}
+                    onclick={(e) => e.stopPropagation()}
+                    onchange={(e) => swapTile(zone, tile.id, e.currentTarget.value)}
+                  >
+                    <option value="" disabled>{t('editor.replaceWith', { name: tile.name })}</option>
+                    {#each others as x (x.id)}<option value={x.id}>{x.name} — {describeTile(x)}</option>{/each}
+                  </select>
+                </span>
                 <button class="icon" title={t('editor.removeFromZone')} onclick={(e) => { e.stopPropagation(); removeTile(zone, tile.id); }}>✕</button>
               </div>
             {/each}
@@ -670,21 +724,21 @@
               {/if}
               <span>{t('editor.rotation')}</span>
               <span class="row tight">
-                <Num bind:value={zone.grid.rotation} min={-360} max={360} step={1} unit="°" width="48px" />
-                {#each [0, 45, 90] as a (a)}<button class:on={zone.grid.rotation === a} onclick={() => (zone.grid.rotation = a)}>{a}°</button>{/each}
+                <Num value={zone.grid.rotation} min={-360} max={360} step={1} unit="°" width="48px" onchange={(v) => moveGrid(zone, () => (zone.grid.rotation = v))} />
+                {#each [0, 45, 90] as a (a)}<button class:on={zone.grid.rotation === a} onclick={() => moveGrid(zone, () => (zone.grid.rotation = a))}>{a}°</button>{/each}
               </span>
               <span>{t('editor.grout')}</span>
-              <Num bind:value={zone.grid.grout} min={0} max={50} step={0.5} factor={10} len="mm" unit="mm" width="48px" />
+              <Num value={zone.grid.grout} min={0} max={50} step={0.5} factor={10} len="mm" unit="mm" width="48px" onchange={(v) => moveGrid(zone, () => (zone.grid.grout = v))} />
               <span>{t('editor.origin')}</span>
               <span class="row tight">
-                <Num bind:value={zone.grid.originX} step={0.5} digits={2} len="cm" unit="x" width="52px" />
-                <Num bind:value={zone.grid.originY} step={0.5} digits={2} len="cm" unit="y cm" width="52px" />
+                <Num value={zone.grid.originX} step={0.5} digits={2} len="cm" unit="x" width="52px" onchange={(v) => moveGrid(zone, () => (zone.grid.originX = v))} />
+                <Num value={zone.grid.originY} step={0.5} digits={2} len="cm" unit="y cm" width="52px" onchange={(v) => moveGrid(zone, () => (zone.grid.originY = v))} />
               </span>
               <span></span>
               <span class="row tight">
-                <button title={t('editor.cornerHelp')} onclick={() => { zone.grid.originX = 0; zone.grid.originY = 0; }}>{t('editor.corner')}</button>
-                <button title={t('editor.centreTileHelp')} onclick={() => centre(zone, 'tile')}>{t('editor.centreTile')}</button>
-                <button title={t('editor.centreJointHelp')} onclick={() => centre(zone, 'joint')}>{t('editor.centreJoint')}</button>
+                <button title={t('editor.cornerHelp')} onclick={() => moveGrid(zone, () => { zone.grid.originX = 0; zone.grid.originY = 0; })}>{t('editor.corner')}</button>
+                <button title={t('editor.centreTileHelp')} onclick={() => moveGrid(zone, () => centre(zone, 'tile'))}>{t('editor.centreTile')}</button>
+                <button title={t('editor.centreJointHelp')} onclick={() => moveGrid(zone, () => centre(zone, 'joint'))}>{t('editor.centreJoint')}</button>
               </span>
             </div>
           </details>
@@ -979,6 +1033,33 @@
   }
   .cname {
     flex: 1;
+  }
+  /* An icon with an invisible select over it, so a click opens the list of tiles. */
+  .replace {
+    position: relative;
+    padding: 2px 6px;
+    color: var(--muted);
+    border-radius: 4px;
+  }
+  .replace:hover:not(.off) {
+    color: var(--fg);
+  }
+  .replace:focus-within {
+    outline: 2px solid var(--accent);
+  }
+  .replace.off {
+    opacity: 0.45;
+  }
+  .replace select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .replace.off select {
+    cursor: default;
   }
   .add-tile {
     width: 100%;

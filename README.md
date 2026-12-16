@@ -89,15 +89,20 @@ icons explain what is next to them when you hover over them.
    below spread over its area; it still counts in the shopping list.
 5. **Choose the zone's tiles** from the library. The first one sets the shape and size,
    and the zone's grid appears, empty; after that only tiles of the same shape and size
-   can join, in other colours. They are the zone's palette.
+   can join, in other colours. They are the zone's palette. **⇄** next to a tile replaces it
+   with another one wherever the zone uses it, keeping the drawing.
 6. **Colour the grid**: pick a tile of the palette (in the panel or in the bar over the
    drawing) and click or drag over the cells. The eraser ∅ leaves a cell empty; **Fill the
    zone** covers it all. Clicking a cell of another zone switches to that zone.
+   Turn off **Highlight zone** over the drawing to see every zone in its real colours,
+   without the others dimmed.
    **Motifs**: with two or more hexagonal tiles in the palette, **Flowers** lays rings of
    6 petals around a centre over the whole zone; with three or more, **Flowers with
    centre** gives the centres a third colour. Clicks on cells correct the motif.
 7. **Laying and grid** (at the bottom of the zone): pattern, offset, rotation, joint width
-   and origin. **✥ Move grid** drags it on the drawing; coloured cells move with it.
+   and origin. **✥ Move grid** drags it on the drawing; coloured cells move with it, and
+   the cells that come into view continue your pattern. If the drawing doesn't repeat,
+   they take the tile of the nearest cell.
 8. **Openings and obstacles**: doors, windows, a shower tray… are not tiled. Drag them on
    the drawing or type their size and position. In 3D, doors show as wood, windows as
    glass, other openings as empty, and obstacles on the floor as low white blocks.

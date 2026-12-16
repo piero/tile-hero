@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { countTiles, tilesForPieces } from './count';
+import { drawingExtender, findRepeat } from './extend';
 import { borderBand, intersection, multiArea, rectRing, ringArea } from './geometry';
 import { cellsIn } from './grid';
 import { computeLayout } from './layout';
-import { motifsFor } from './motifs';
+import { motifsFor, motifTile } from './motifs';
 import { surfaceFrame, toWorld } from './space';
-import { defaultProject, libraryFile, mergeTiles, readLibrary, newGrid, newRoom, newTile, newZone, normalizeProject, tileArea, type Grid, type Tile } from './model';
+import { canReplace, replaceTile, defaultProject, libraryFile, mergeTiles, readLibrary, newGrid, newRoom, newTile, newZone, normalizeProject, tileArea, type Grid, type Tile } from './model';
 import { addVariant, removeVariant, renameSurfaces, switchVariant, withVariant } from './variants';
 import { interiorAngles, lShapePoints, ringOf, setInteriorAngle, setSideLength, sideLengths, surfaces, syncWalls } from './rooms';
 
@@ -145,6 +146,155 @@ describe('layout and count', () => {
     expect(ids['2,0,0']).toBe(tile.id); // a hexagon does not fit a square cell
     const counts = countTiles([layout], [tile, other, hex], settings);
     expect(counts.map((c) => c.full)).toEqual([7, 1]);
+  });
+});
+
+describe('continuing a drawing when the grid moves', () => {
+  const [p, q] = ['p', 'q'].map((id) => newTile({ id, shape: 'hex', width: 10 }));
+  const [s, u] = ['s', 'u'].map((id) => newTile({ id, shape: 'square', width: 10 }));
+  type Draw = (i: number, j: number) => string;
+
+  /** A zone painted by hand over what is in view, with nothing beyond. */
+  function drawn(tiles: Tile[], draw: Draw) {
+    const room = newRoom('r', 200, 200);
+    const z = newZone('z', { kind: 'all' }, tiles[0]);
+    room.floor.zones.push(z);
+    z.fill = '';
+    z.grid.grout = 0;
+    const layout = () => computeLayout(surfaces(room)[0], tiles);
+    for (const c of layout().zones[0].cells) {
+      const [i, j] = c.key.split(',').map(Number);
+      z.paint[c.key] = draw(i, j);
+    }
+    const start = () => drawingExtender(z, tiles[0], layout().zones[0].cells);
+    const box = { minX: 0, minY: 0, maxX: 200, maxY: 200 };
+    const move = (extend: ReturnType<typeof start>, x: number, y: number) => {
+      z.grid.originX = x;
+      z.grid.originY = y;
+      extend([0, 0], box);
+    };
+    const wrong = (d: Draw) =>
+      layout().zones[0].cells.filter((c) => {
+        const [i, j] = c.key.split(',').map(Number);
+        return c.tileId !== d(i, j);
+      }).length;
+    return { z, start, move, wrong, layout };
+  }
+  const mod = (a: number, n: number) => ((a % n) + n) % n;
+  // The pattern of hexagons repeats every 4 cells along a row and every 4 rows.
+  const hexes: Draw = (i, j) => (mod(j, 2) ? (mod(i + (j - 1) / 2, 2) ? 'p' : 'q') : mod(i + j / 2 + j, 4) < 2 ? 'p' : 'q');
+  const checks: Draw = (i, j) => (mod(i + j, 2) ? 's' : 'u');
+
+  it('repeats patterns of hexagons and squares, also far from where they were drawn', () => {
+    for (const [tiles, draw] of [[[p, q], hexes], [[s, u], checks]] as [Tile[], Draw][]) {
+      const d = drawn(tiles, draw);
+      d.move(d.start(), 37, -52);
+      expect(d.wrong(draw)).toBe(0);
+      d.move(d.start(), 500, 300);
+      expect(d.wrong(draw)).toBe(0);
+    }
+  });
+
+  it('ignores details added by hand, and keeps them', () => {
+    const detail: Draw = (i, j) => (i === 5 && j === 5 ? 'u' : checks(i, j) === 'u' && i === 8 && j === 4 ? 's' : checks(i, j));
+    const odd: Draw = (i, j) => (i === 6 && j === 5 ? 'u' : detail(i, j));
+    const d = drawn([s, u], odd);
+    d.move(d.start(), 33, 41);
+    expect(d.wrong(odd)).toBe(0);
+    d.move(d.start(), 300, 0);
+    d.move(d.start(), 0, 0);
+    expect(d.wrong(odd)).toBe(0);
+  });
+
+  it('gives back the same drawing when the same drag returns', () => {
+    const d = drawn([s, u], checks);
+    const before = { ...d.z.paint };
+    const extend = d.start();
+    d.move(extend, 40, 40);
+    expect(Object.keys(d.z.paint).length).toBeGreaterThan(Object.keys(before).length);
+    d.move(extend, 0, 0);
+    for (const [k, v] of Object.entries(before)) expect(d.z.paint[k]).toBe(v);
+    expect(d.wrong(checks)).toBe(0);
+  });
+
+  it('repeats the pattern over gaps left at an edge', () => {
+    for (const width of [1, 2, 4]) {
+      const gap: Draw = (i, j) => (i < width ? '' : checks(i, j));
+      const d = drawn([s, u], gap);
+      d.move(d.start(), -45, 0);
+      expect(d.wrong(gap)).toBe(0);
+    }
+  });
+
+  it('repeats cells left empty on purpose, and a pattern along a single row', () => {
+    const holes: Draw = (i, j) => (mod(i, 3) === 1 && mod(j, 3) === 1 ? '' : 's');
+    const d = drawn([s, u], holes);
+    d.move(d.start(), 47, -38);
+    expect(d.wrong(holes)).toBe(0);
+    const row = Array.from({ length: 12 }, (_, i) => ({ key: `${i},0,0`, tileId: 'ssu'[i % 3] }));
+    const repeat = findRepeat(row);
+    expect([12, 13, 14, -1].map((i) => repeat?.(`${i},0,0`))).toEqual(['s', 's', 'u', 'u']);
+  });
+
+  it('continues the drawing painted over a motif, not the motif under it', () => {
+    const d = drawn([p, q], hexes);
+    // As the editor does, cells painted as the motif has them are not kept; the fill's tile
+    // is no longer in the zone.
+    const motif = { kind: 'flowers', tile: 'p' } as const;
+    for (const [k, v] of Object.entries(d.z.paint)) if (motifTile(motif, k) === v) delete d.z.paint[k];
+    d.z.motif = motif;
+    expect(d.wrong(hexes)).toBe(0);
+    d.move(d.start(), 60, -70);
+    expect(d.wrong(hexes)).toBe(0);
+  });
+
+  it('continues a motif with corrections that do not repeat as the motif', () => {
+    const motif = { kind: 'flowers', tile: 'p' } as const;
+    const fade: Draw = (i, j) => (j >= 0 && j < 4 && (i * i + 3 * j) % 7 < 3 ? 'q' : (motifTile(motif, `${i},${j},0`) ?? 'q'));
+    const d = drawn([p, q], fade);
+    d.z.motif = motif;
+    d.z.fill = 'q';
+    for (const [k, v] of Object.entries(d.z.paint)) if ((motifTile(motif, k) ?? 'q') === v) delete d.z.paint[k];
+    const seen = new Set(d.layout().zones[0].cells.map((c) => c.key));
+    d.move(d.start(), 60, -70);
+    for (const c of d.layout().zones[0].cells) if (!seen.has(c.key)) expect(c.tileId).toBe(motifTile(motif, c.key) ?? 'q');
+  });
+
+  it('continues a drawing that does not repeat with the nearest tile', () => {
+    const disc: Draw = (i, j) => ((i - 10) ** 2 + (j - 10) ** 2 < 36 ? 'u' : 's');
+    const d = drawn([s, u], disc);
+    expect(findRepeat(d.layout().zones[0].cells)).toBeUndefined();
+    d.move(d.start(), 50, 50);
+    expect(d.wrong(disc)).toBe(0);
+  });
+});
+
+describe('replacing a tile of a zone', () => {
+  const hex = (id: string, width = 10) => newTile({ id, shape: 'hex', width });
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((id) => hex(id));
+  const big = hex('big', 15);
+  const square = newTile({ id: 'sq', shape: 'square', width: 10 });
+  const all = [a, b, c, d, big, square];
+
+  it('takes its place in the palette, grid, fill, motif and cells, and nowhere else', () => {
+    const z = newZone('z', { kind: 'all' }, a);
+    z.tiles = ['a', 'b', 'c'];
+    z.motif = { kind: 'flowersCentre', tile: 'b', centre: 'a' };
+    z.paint = { '0,0,0': 'a', '1,0,0': 'b', '2,0,0': '' };
+    replaceTile(z, 'a', 'd');
+    expect(z.tiles).toEqual(['d', 'b', 'c']);
+    expect(z.grid.tileId).toBe('d');
+    expect(z.fill).toBe('d');
+    expect(z.motif).toEqual({ kind: 'flowersCentre', tile: 'b', centre: 'd' });
+    expect(z.paint).toEqual({ '0,0,0': 'd', '1,0,0': 'b', '2,0,0': '' });
+  });
+
+  it('offers tiles that fit the others of the zone, or of the same shape for a tile on its own', () => {
+    const z = newZone('z', { kind: 'all' }, a);
+    z.tiles = ['a', 'b'];
+    expect(all.filter((t) => canReplace(z, 'a', t, all)).map((t) => t.id)).toEqual(['c', 'd']);
+    z.tiles = ['a'];
+    expect(all.filter((t) => canReplace(z, 'a', t, all)).map((t) => t.id)).toEqual(['b', 'c', 'd', 'big']);
   });
 });
 

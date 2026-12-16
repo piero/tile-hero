@@ -53,6 +53,8 @@ class AppState {
   ready = $state(false);
   /** Rooms and surfaces shown in 3D instead of the 2D editor. */
   view3d = $state(false);
+  /** 2D editor: the selected zone is outlined and the others dimmed; off, all look as laid. */
+  highlightZone = $state(true);
   /** Zones hidden from view (2D and 3D); only on screen, not saved, not counted out. */
   hiddenZones = new SvelteSet<string>();
   canUndo = $state(false);
