@@ -178,23 +178,31 @@ function clean(m: Multi): Multi {
     .filter((poly) => poly.length && ringArea(poly[0]) > EPS);
 }
 
-function safe(op: () => Multi, fallback: Multi): Multi {
-  try {
-    return clean(op());
-  } catch {
-    return fallback;
+/**
+ * Runs an operation on its operands. polygon-clipping can fail on points that almost
+ * coincide: it is tried again with the points rounded, finely and then to 0.001 cm.
+ */
+function safe(op: (ms: Multi[]) => unknown, operands: Multi[], fallback: Multi): Multi {
+  for (const grid of [0, 1e9, 1e6, 1e3]) {
+    try {
+      const ms = grid ? operands.map((m) => m.map((p) => p.map((r) => r.map(([x, y]): Vec => [Math.round(x * grid) / grid, Math.round(y * grid) / grid])))) : operands;
+      return clean(op(ms) as Multi);
+    } catch {
+      // Tried again on a coarser grid.
+    }
   }
+  return fallback;
 }
 
 const geom = (m: Multi) => m as unknown as MultiPolygon;
 
 export const union = (...ms: Multi[]): Multi =>
-  ms.length ? safe(() => pc.union(geom(ms[0]), ...ms.slice(1).map(geom)) as Multi, ms[0]) : [];
+  ms.length ? safe(([a, ...bs]) => pc.union(geom(a), ...bs.map(geom)), ms, ms[0]) : [];
 
-export const intersection = (a: Multi, b: Multi): Multi => safe(() => pc.intersection(geom(a), geom(b)) as Multi, []);
+export const intersection = (a: Multi, b: Multi): Multi => safe(([p, q]) => pc.intersection(geom(p), geom(q)), [a, b], []);
 
 export const difference = (a: Multi, ...bs: Multi[]): Multi =>
-  bs.length ? safe(() => pc.difference(geom(a), ...bs.map(geom)) as Multi, a) : a;
+  bs.length ? safe(([p, ...qs]) => pc.difference(geom(p), ...qs.map(geom)), [a, ...bs], a) : a;
 
 /** A simple ring (any orientation) as a Multi. */
 export const ringToMulti = (ring: Ring): Multi => (ring.length >= 3 ? [[ring]] : []);
@@ -208,14 +216,21 @@ export const rectRing = (x: number, y: number, w: number, h: number): Ring => [
 
 /**
  * The band of `outline` within `width` of its edges, measured perpendicularly, with
- * square (mitred) inner corners. Each edge contributes a strip extended by `width` at
- * both ends so that strips meet at reflex corners.
+ * mitred inner corners. Each edge contributes a strip; at reflex corners the strips are
+ * extended just enough to meet (by at most `width`, for corners sharper than 90°).
  */
 export function borderBand(outline: Ring, width: number): Multi {
   const r = open(outline);
   if (r.length < 3 || width <= 0) return [];
   const sign = signedArea(r) >= 0 ? 1 : -1;
   const strips: Multi[] = [];
+  const reach = (i: number) => {
+    const p = r[i % r.length];
+    const u = sub(p, r[(i - 1 + r.length) % r.length]);
+    const v = sub(r[(i + 1) % r.length], p);
+    const turn = Math.atan2(cross(u, v), dot(u, v)) * sign;
+    return turn < 0 ? width * Math.min(1, Math.tan(Math.min(-turn, Math.PI / 2) / 2)) : 0;
+  };
   for (let i = 0; i < r.length; i++) {
     const a = r[i];
     const b = r[(i + 1) % r.length];
@@ -224,8 +239,8 @@ export function borderBand(outline: Ring, width: number): Multi {
     const d = scale(sub(b, a), 1 / l);
     // Inward normal: left of the edge for a counter-clockwise ring.
     const n: Vec = scale([-d[1], d[0]], sign * width);
-    const a2 = sub(a, scale(d, width));
-    const b2 = add(b, scale(d, width));
+    const a2 = sub(a, scale(d, reach(i)));
+    const b2 = add(b, scale(d, reach(i + 1)));
     strips.push([[[a2, b2, add(b2, n), add(a2, n)]]]);
   }
   return intersection(ringToMulti(r), union(...strips));

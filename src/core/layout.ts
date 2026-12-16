@@ -3,7 +3,6 @@
 
 import {
   bboxOverlap,
-  borderBand,
   difference,
   intersection,
   multiArea,
@@ -24,6 +23,7 @@ import {
   type Ring,
   type Vec,
 } from './geometry';
+import { borderRegion } from './alcoves';
 import { cellsIn } from './grid';
 import { motifTile } from './motifs';
 import { compatible, tileArea, type Tile, type Zone } from './model';
@@ -73,7 +73,7 @@ export function surfaceBase(info: SurfaceInfo): Multi {
 export function zoneRegion(zone: Zone, outline: Ring, base: Multi): Multi {
   const r = zone.region;
   if (r.kind === 'all') return base;
-  if (r.kind === 'border') return intersection(borderBand(outline, r.width), base);
+  if (r.kind === 'border') return intersection(borderRegion(outline, r.width, r.alcoves), base);
   return intersection(ringToMulti(r.points), base);
 }
 

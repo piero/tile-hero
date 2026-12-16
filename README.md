@@ -85,7 +85,8 @@ icons explain what is next to them when you hover over them.
 4. **Add the zones** of the surface: **+ Centre** (lies under the others and covers what
    they leave), **+ Border** (a strip along the edge, above the others), **+ Drawn zone**
    (you drag its corners). For a border of squares around hexagons: a Centre and a
-   Border. The eye next to a zone hides it from the drawing and the 3D view, and the zones
+   Border. If the room has alcoves, **Fill alcoves** makes the border cover them and run
+   straight across their openings, up to the depth you set. The eye next to a zone hides it from the drawing and the 3D view, and the zones
    below spread over its area; it still counts in the shopping list.
 5. **Choose the zone's tiles** from the library. The first one sets the shape and size,
    and the zone's grid appears, empty; after that only tiles of the same shape and size

@@ -79,7 +79,8 @@ into view. `drawingExtender` (`extend.ts`) colours them to continue a drawing ma
 
 1. the surface's base: its outline minus the holes;
 2. each zone's region (for a border: the outline intersected with strips along each side,
-   extended so the corners are mitred), minus the zones above it and clipped to the base;
+   extended so the corners are mitred; alcoves up to the zone's chosen depth are cut off the
+   outline first and go to the border, see `alcoves.ts`), minus the zones above it and clipped to the base;
 3. the cells of the zone's grid in that region. A cell inside the region (tested on its
    bounding box and vertices first, then by clipping) is **whole**; otherwise it is clipped
    and kept as one or more **pieces**;

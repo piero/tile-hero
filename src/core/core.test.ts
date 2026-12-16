@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { countTiles, tilesForPieces } from './count';
+import { borderRegion, findAlcoves } from './alcoves';
 import { drawingExtender, findRepeat } from './extend';
-import { borderBand, intersection, multiArea, rectRing, ringArea } from './geometry';
+import { borderBand, distToSegment, intersection, multiArea, pointInMulti, pointInRing, rectRing, ringArea } from './geometry';
 import { cellsIn } from './grid';
 import { computeLayout } from './layout';
 import { motifsFor, motifTile } from './motifs';
@@ -26,6 +27,63 @@ describe('geometry', () => {
     const L = ringOf(lShapePoints(200, 200));
     const inner = 180 * 80 + 80 * 100; // 180×80 bottom strip + 80×100 left column
     expect(multiArea(borderBand(L, 10))).toBeCloseTo(ringArea(L) - inner);
+  });
+});
+
+describe('alcoves', () => {
+  // 400×300, with a tapered alcove 40 deep at the bottom (mouth 100–200) and a square one,
+  // 60 deep, at the end of the bottom wall (300–400).
+  const room: [number, number][] = [[0, 0], [100, 0], [120, -40], [180, -40], [200, 0], [300, 0], [300, -60], [400, -60], [400, 300], [0, 300]];
+  const main = 400 * 300;
+
+  it('finds the recesses, and not the parts of a plain or L-shaped room', () => {
+    for (const r of [room, [...room].reverse()]) expect(new Set(findAlcoves(r).map((a) => Math.round(a.depth)))).toEqual(new Set([40, 60]));
+    expect(findAlcoves(rectRing(0, 0, 400, 300))).toEqual([]);
+    expect(findAlcoves(ringOf(lShapePoints(400, 300)))).toEqual([]);
+  });
+
+  it('fills them up to a depth, running straight across their mouths', () => {
+    const inner = 360 * 260;
+    const square = 100 * 60;
+    expect(multiArea(borderRegion(room, 20, 60))).toBeCloseTo(main + 80 * 40 + square - inner);
+    // The shallow one only: the border follows the walls of the other.
+    const follows = multiArea(borderRegion(room, 20, 40));
+    expect(follows).toBeCloseTo(main + 80 * 40 + square - inner - 60 * 60);
+    expect(borderRegion(room, 20, 10)).toEqual(borderBand(room, 20));
+  });
+
+  it('keeps the whole border in rooms with alcoves of any shape', () => {
+    let seed = 1;
+    const rnd = (a: number, b: number) => a + (b - a) * ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const tenth = (v: number) => Math.round(v * 10) / 10;
+    for (let k = 0; k < 400; k++) {
+      const n = (a: number, b: number) => (k % 2 ? tenth(rnd(a, b)) : rnd(a, b));
+      const [x1, x2] = [n(40, 70), n(220, 260)];
+      const recess = (x: number): [number, number][] => {
+        const [w, d, l, r] = [n(70, 110), n(25, 60), n(0, 25), n(0, 25)];
+        return [[x, 0], [x + l, -d], [x + w - r, -d], [x + w, 0]];
+      };
+      const shape: [number, number][] = [[0, 0], ...recess(x1), ...recess(x2), [428, 0], [428, 561], [0, 561]];
+      const width = n(10, 24);
+      const band = borderBand(shape, width);
+      // By sampling: in the border if within its width of a wall (corners are mitred, so
+      // points close to the limit are left out).
+      for (let q = 0; q < 60; q++) {
+        const p: [number, number] = [rnd(0, 428), rnd(-60, 561)];
+        if (q < 30) p[1] = rnd(-60, 30);
+        if (!pointInRing(p, shape)) continue;
+        const near = Math.min(...shape.map((a, i) => distToSegment(p, a, shape[(i + 1) % shape.length])));
+        if (near < width - 0.01) expect(pointInMulti(p, band)).toBe(true);
+        if (near > width * 1.5) expect(pointInMulti(p, band)).toBe(false);
+      }
+      expect(multiArea(borderRegion(shape, width, 60))).toBeCloseTo(ringArea(shape) - (428 - 2 * width) * (561 - 2 * width), 0);
+    }
+  });
+
+  it('leaves no spikes where a wall turns by less than 90°', () => {
+    // Nothing of the border is farther than a mitre from the walls.
+    const top = Math.max(...borderBand(room, 20).flatMap((p) => p.slice(1).concat([p[0]]).flatMap((r) => r.filter(([x, y]) => x > 60 && x < 240 && y < 150).map(([, y]) => y))));
+    expect(top).toBeCloseTo(20);
   });
 });
 

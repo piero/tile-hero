@@ -102,6 +102,7 @@ src/
     model.ts               the project: tiles, rooms, surfaces, zones, grids, variants; example project
     rooms.ts               room outlines (sides, angles, presets), walls made from the sides
     variants.ts            room variants: switching, copying, a room as it is with a variant
+    alcoves.ts             finds a room's alcoves; border regions, filling them or not
     extend.ts              continues a drawing made by hand when its grid moves
     grid.ts                patterns as lattices: straight, offset, herringbone, hexagonal; cells with stable keys
     layout.ts              zones clipped to the surface; whole, cut and empty cells

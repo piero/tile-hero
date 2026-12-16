@@ -2,6 +2,7 @@
      drawn zones); each zone has a palette of tiles of one shape and size, and its grid is
      coloured cell by cell with the palette's tiles. -->
 <script lang="ts">
+  import { findAlcoves } from '../core/alcoves';
   import { countTiles, type TileCount } from '../core/count';
   import { add, multiBBox, rad, ringBBox, rotate, type Vec } from '../core/geometry';
   import { drawingExtender } from '../core/extend';
@@ -52,6 +53,7 @@
   const addable = $derived(zone ? tiles.filter((t) => !zone.tiles.includes(t.id) && (!zoneTile || compatible(t, zoneTile))) : []);
   const brush = $derived(brushId === EMPTY ? EMPTY : (palette.find((t) => t.id === brushId) ?? palette[0])?.id ?? EMPTY);
   const fitBox = $derived(ringBBox(info.outline));
+  const alcoveDepth = $derived(Math.ceil(Math.max(0, ...findAlcoves(info.outline).map((a) => a.depth))));
   const dims = $derived(sideLabels(view, info.outline));
   const tileColor = $derived(new Map(tiles.map((t) => [t.id, t.color])));
   const origin = $derived(zone && zoneTile ? view.pt([layout.corner[0] + zone.grid.originX, layout.corner[1] + zone.grid.originY]) : null);
@@ -166,6 +168,18 @@
     const box = multiBBox(zl.region);
     const extend = drawingExtender(z, tile, zl.cells);
     return () => extend(corner, box);
+  }
+
+  /** Changes the zone's area, continuing the drawing over the cells that appear. */
+  function reshape(z: Zone, change: () => void) {
+    const of = (l: typeof layout) => l.zones.find((x) => x.zone.id === z.id);
+    const shown = () => (app.hiddenZones.has(z.id) ? laid : layout);
+    const tile = app.tile(z.grid.tileId);
+    const extend = tile && drawingExtender(z, tile, of(shown())?.cells ?? []);
+    change();
+    const l = shown();
+    const region = of(l)?.region;
+    if (extend && region?.length) extend(l.corner, multiBBox(region));
   }
 
   /** Changes how the zone's grid lies, continuing the drawing over the cells that appear. */
@@ -607,6 +621,25 @@
               {/each}
             {/if}
           </div>
+          {#if alcoveDepth || region.alcoves}
+            <div class="row">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!region.alcoves}
+                  onchange={(e) => {
+                    const on = e.currentTarget.checked;
+                    reshape(zone, () => (region.alcoves = on ? alcoveDepth || 60 : 0));
+                  }}
+                />
+                {t('editor.alcoves')}
+              </label>
+              {#if region.alcoves}
+                <label>{t('editor.alcovesDepth')} <Num value={region.alcoves} min={1} step={1} len="cm" unit="cm" width="52px" onchange={(v) => reshape(zone, () => (region.alcoves = v))} /></label>
+              {/if}
+              <Help text={t('editor.alcovesHelp')} />
+            </div>
+          {/if}
         {/if}
 
         <h3>

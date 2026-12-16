@@ -38,7 +38,8 @@ export interface Grid {
   grout: number;
 }
 
-export type ZoneRegion = { kind: 'all' } | { kind: 'border'; width: number } | { kind: 'polygon'; points: Vec[] };
+/** A border can fill the room's alcoves up to a depth (`alcoves`, in cm), instead of following their walls. */
+export type ZoneRegion = { kind: 'all' } | { kind: 'border'; width: number; alcoves?: number } | { kind: 'polygon'; points: Vec[] };
 
 export interface Zone {
   id: string;
