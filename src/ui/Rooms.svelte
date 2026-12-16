@@ -104,7 +104,7 @@
       {@const open = r.id === room?.id}
       <div class="room" class:open>
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="item" class:sel={open && !app.surfaceId} onclick={() => select(r)}>
+        <div class="item" onclick={() => select(r)}>
           <span class="name">{r.name}</span>
           <span class="muted small">{area(roomArea(r))}</span>
           {#if open}
@@ -114,6 +114,14 @@
         </div>
         {#if open}
           {@const active = activeVariant(r)}
+          <!-- The room's own, shared by its variants: apart from the surfaces. -->
+          <div class="own">
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div class="item sub" class:sel={!app.surfaceId} onclick={() => select(r)}>
+              <span class="ico">⬠</span>
+              <span class="name">{t('rooms.shape')}</span>
+            </div>
+          </div>
           <div class="section" data-tour="variants">
             <div class="label">
               <span>{t('rooms.variants')} <Help text={t('rooms.variantsHelp')} /></span>
@@ -153,11 +161,6 @@
                 <button class="icon rm" title={t('rooms.removeSurface')} onclick={(e) => { e.stopPropagation(); removeSurface(s); }}>✕</button>
               </div>
             {/each}
-            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-            <div class="item sub" class:sel={!app.surfaceId} onclick={() => select(r)}>
-              <span class="ico">⬠</span>
-              <span class="name">{t('rooms.shape')}</span>
-            </div>
             {#if addable.length}
               <select
                 class="add"
@@ -260,6 +263,9 @@
   }
   .item:hover .rm {
     visibility: visible;
+  }
+  .own {
+    margin: 2px 0 0 12px;
   }
   .section {
     margin: 14px 0 0 12px;
