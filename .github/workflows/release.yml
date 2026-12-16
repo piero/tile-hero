@@ -1,9 +1,9 @@
 # Desktop app builds for a release. Pushing a version tag (`npm run release`, then
 # `git push --follow-tags`; see "Releases" in docs/DEVELOPMENT.md) builds a universal
 # macOS .dmg, a portable Windows .zip and Linux tarballs (x86_64 and arm64), all
-# unsigned, and publishes them as a GitHub release. Run it by hand (Actions → Release →
-# Run workflow) to test the builds: they are kept as workflow artifacts, and no release
-# is made.
+# unsigned, and publishes them as a GitHub release. A pre-release tag (v1.2.0-beta.1)
+# makes a GitHub pre-release. Run it by hand (Actions → Release → Run workflow) to test
+# the builds: they are kept as workflow artifacts, and no release is made.
 name: Release
 
 on:
@@ -153,8 +153,12 @@ jobs:
             Debian/Ubuntu (24.04 or newer).
 
           EOF
+          # v1.2.0-beta.1: a pre-release, which releases/latest/ and the README links skip.
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" Tile-Hero-* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Tile Hero ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md \
-            --generate-notes
+            --generate-notes \
+            "${prerelease[@]}"

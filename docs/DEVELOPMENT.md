@@ -89,6 +89,22 @@ it into `tinyjs.json` (where the desktop app reads it), then commits "Release X.
 tags it `vX.Y.Z`. Don't edit the version by hand. To undo a release that hasn't been
 pushed: `git tag -d vX.Y.Z && git reset --hard HEAD~1`.
 
+### Betas
+
+A beta is a release with a pre-release version, made from any branch, so it can be tried
+without touching `main`:
+
+```sh
+npm run release -- 1.2.0-beta.1                  # the first beta of 1.2.0
+npm run release -- prerelease --preid beta       # the next: 1.2.0-beta.1 → 1.2.0-beta.2
+git push --follow-tags                           # pushes the branch and the tag
+```
+
+The workflow publishes it as a GitHub pre-release: `releases/latest/` and the README links
+skip it, so only people who download it from the releases page get it. Versions are
+ordered by [semantic versioning](https://semver.org): `1.2.0-beta.1` < `1.2.0-beta.2` <
+`1.2.0`. When it is ready, `npm run release -- minor` on `main` makes `1.2.0`.
+
 ## Code structure
 
 ```
