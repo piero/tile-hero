@@ -1,11 +1,11 @@
 // Extending a drawing made by hand: when the grid moves, the cells that come into view take
 // the tiles that continue the drawing. Its repeat is worked out from the cells in view; a
-// drawing that doesn't repeat goes on with its motif, or with the tile of the nearest cell.
+// drawing that doesn't repeat is continued with the tile of the nearest cell.
 
 import type { BBox, Vec } from './geometry';
 import { cellsIn, lattice } from './grid';
 import type { Grid, Tile, Zone } from './model';
-import { motifTile } from './motifs';
+import { isMotifRepeat, motifTile } from './motifs';
 
 export interface KnownCell {
   key: string;
@@ -115,20 +115,25 @@ export function findRepeat(cells: KnownCell[]): ((key: string) => string | undef
   };
 }
 
-/** The tile of the known cell nearest to another one. */
-function nearest(cells: KnownCell[], tile: Tile, grid: Grid): (key: string) => string {
+/**
+ * The tile of the known cell nearest to another one; over a motif, the nearest in the same
+ * place of a flower, so a motif that fades into a plain colour keeps both flowers and fade.
+ */
+function nearest(cells: KnownCell[], tile: Tile, grid: Grid, overMotif: boolean): (key: string) => string | undefined {
   const { a1, a2, motif } = lattice(tile, grid);
   const place = (key: string): Vec => {
     const [i, j, m] = parse(key);
     const c = motif[m]?.c ?? [0, 0];
     return [a1[0] * i + a2[0] * j + c[0], a1[1] * i + a2[1] * j + c[1]];
   };
-  const known = cells.map((c) => ({ p: place(c.key), id: c.tileId }));
+  const known = cells.map((c) => ({ p: place(c.key), at: parse(c.key), id: c.tileId }));
   return (key) => {
     const [x, y] = place(key);
-    let id = '';
+    const [i, j] = parse(key);
+    let id: string | undefined;
     let min = Infinity;
     for (const k of known) {
+      if (overMotif && !isMotifRepeat(i - k.at[0], j - k.at[1])) continue;
       const dist = (k.p[0] - x) ** 2 + (k.p[1] - y) ** 2;
       if (dist < min - 1e-6) {
         min = dist;
@@ -159,16 +164,12 @@ export function drawingExtender(zone: Zone, tile: Tile, cells: KnownCell[]): (co
   const filled = cells.filter((c) => c.tileId);
   const gaps = cells.length - filled.length;
   const repeat = findRepeat(cells) ?? (gaps && gaps <= cells.length * MAX_GAPS ? findRepeat(filled) : undefined);
-  const near = nearest(cells, tile, zone.grid);
+  const near = nearest(cells, tile, zone.grid, !!zone.motif);
   const own = (key: string) => (zone.motif && motifTile(zone.motif, key)) ?? zone.fill;
-  // A motif corrected here and there goes on as the motif; one mostly painted over doesn't.
-  const byHand = cells.filter((c) => c.key in zone.paint).length;
-  const keepMotif = !!zone.motif && byHand < cells.length / 2;
-  const otherwise = (key: string) => (keepMotif && own(key)) || near(key);
   const known = new Map<string, string>();
   const guess = (key: string) => {
     let id = known.get(key);
-    if (id === undefined) known.set(key, (id = repeat?.(key) ?? otherwise(key)));
+    if (id === undefined) known.set(key, (id = repeat?.(key) ?? near(key) ?? own(key)));
     return id;
   };
 

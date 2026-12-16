@@ -44,6 +44,9 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
  */
 const isFlowerCentre = (i: number, j: number) => mod(j, 2) === 0 && mod(i - j, 6) === 0;
 
+/** Whether moving by (i, j) cells lands on the same place of another flower. */
+export const isMotifRepeat = (i: number, j: number) => isFlowerCentre(i, j);
+
 /** The tile the motif gives the cell, or undefined for the zone's fill. */
 export function motifTile(m: Motif, key: string): string | undefined {
   const [i, j] = key.split(',').map(Number);

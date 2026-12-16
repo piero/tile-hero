@@ -67,8 +67,9 @@ into view. `drawingExtender` (`extend.ts`) colours them to continue a drawing ma
   view vote for the tile of each position. The best trades size against exceptions (at most
   10% of cells), and its repeat must be seen in view in two directions.
 - A motif under the drawing doesn't count when the drawing painted over it repeats.
-- If nothing repeats, a new cell takes the motif's tile if the zone has a motif and less than
-  half of it is painted over, otherwise the tile of the nearest cell in view.
+- If nothing repeats, a new cell takes the tile of the nearest cell in view. Over a motif, it
+  is the nearest in the same place of a flower: a motif painted to fade into a plain colour
+  keeps both its flowers and its fade.
 - Cells in view when the move starts, or painted by hand, never change. The added ones are
   listed in the zone's `extended`; once out of view they are worked out again at the next move.
 

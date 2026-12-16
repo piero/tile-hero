@@ -248,16 +248,23 @@ describe('continuing a drawing when the grid moves', () => {
     expect(d.wrong(hexes)).toBe(0);
   });
 
-  it('continues a motif with corrections that do not repeat as the motif', () => {
+  it('continues a motif that fades into plain colours, keeping flowers and fade', () => {
     const motif = { kind: 'flowers', tile: 'p' } as const;
-    const fade: Draw = (i, j) => (j >= 0 && j < 4 && (i * i + 3 * j) % 7 < 3 ? 'q' : (motifTile(motif, `${i},${j},0`) ?? 'q'));
+    const flowers: Draw = (i, j) => motifTile(motif, `${i},${j},0`) ?? 'q';
+    const fade: Draw = (i, j) => (j < 3 ? 'q' : j > 8 ? 'p' : flowers(i, j));
     const d = drawn([p, q], fade);
     d.z.motif = motif;
     d.z.fill = 'q';
-    for (const [k, v] of Object.entries(d.z.paint)) if ((motifTile(motif, k) ?? 'q') === v) delete d.z.paint[k];
-    const seen = new Set(d.layout().zones[0].cells.map((c) => c.key));
-    d.move(d.start(), 60, -70);
-    for (const c of d.layout().zones[0].cells) if (!seen.has(c.key)) expect(c.tileId).toBe(motifTile(motif, c.key) ?? 'q');
+    for (const [k, v] of Object.entries(d.z.paint)) if (flowers(...(k.split(',').map(Number) as [number, number])) === v) delete d.z.paint[k];
+    expect(findRepeat(d.layout().zones[0].cells)).toBeUndefined();
+    const start = { ...d.z.paint };
+    for (const y of [45, -45]) {
+      d.z.paint = { ...start };
+      d.z.extended = [];
+      d.move(d.start(), 0, y);
+      expect(d.wrong(fade)).toBe(0);
+      d.z.grid.originY = 0;
+    }
   });
 
   it('continues a drawing that does not repeat with the nearest tile', () => {
