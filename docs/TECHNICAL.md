@@ -81,7 +81,12 @@ into view. `drawingExtender` (`extend.ts`) colours them to continue a drawing ma
 2. each zone's region (for a border: the outline intersected with strips along each side,
    extended so the corners are mitred; alcoves up to the zone's chosen depth are cut off the
    outline first and go to the border, see `alcoves.ts`), minus the zones above it and clipped to the base;
-3. the cells of the zone's grid in that region. A cell inside the region (tested on its
+3. the cells of the zone's grid in that region. A border of straight rows, square to the
+   walls (`alongWalls`), has no single grid: each side's strip gets its own rows, from the
+   wall inwards, so they are whole across the border. A strip takes the corner it starts
+   from, laid from there; the tiles between the corners are centred on the side, on a tile
+   or a joint, whichever leaves the larger cuts. Its cells are keyed `w<side>:i,j,0`. What
+   the strips leave (a filled alcove) gets the zone's grid. A cell inside the region (tested on its
    bounding box and vertices first, then by clipping) is **whole**; otherwise it is clipped
    and kept as one or more **pieces**;
 4. each cell's tile: painted by hand, else the motif's, else the zone's fill; a tile that
@@ -143,7 +148,8 @@ are random strings. `normalizeProject` reads older files: it fills in fields add
   Quit item with ⌘Q to the application menu, above the stock one, so the shortcut reaches
   it first; it asks to save unsaved changes before calling `tiny.quit()`. The stock Quit
   item (clicked with the mouse), the window's close button and logging out still quit
-  directly.
+  directly. A Quit Without Saving item below it clears the kept changes
+  (`discardAndQuit`) and quits.
 - **Unsaved changes on the desktop:** since a quit can't always be stopped, every undo step with
   unsaved changes is also written to `Unsaved.tilehero` in the app's data folder (with
   the project's path and the time), and removed when the changes are saved or discarded.

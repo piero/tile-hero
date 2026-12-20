@@ -214,16 +214,28 @@ export const rectRing = (x: number, y: number, w: number, h: number): Ring => [
   [x, y + h],
 ];
 
+/** A side of a ring and the strip within `width` of it, inside. */
+export interface SideStrip {
+  /** Start and end of the side. */
+  a: Vec;
+  b: Vec;
+  /** Unit vectors along the side and across it, inwards. */
+  d: Vec;
+  n: Vec;
+  length: number;
+  strip: Multi;
+}
+
 /**
- * The band of `outline` within `width` of its edges, measured perpendicularly, with
- * mitred inner corners. Each edge contributes a strip; at reflex corners the strips are
- * extended just enough to meet (by at most `width`, for corners sharper than 90°).
+ * The strips of `outline` within `width` of each side, measured perpendicularly. At reflex
+ * corners the strips are extended just enough to meet (by at most `width`, for corners
+ * sharper than 90°); they are not clipped to the outline.
  */
-export function borderBand(outline: Ring, width: number): Multi {
+export function sideStrips(outline: Ring, width: number): SideStrip[] {
   const r = open(outline);
   if (r.length < 3 || width <= 0) return [];
   const sign = signedArea(r) >= 0 ? 1 : -1;
-  const strips: Multi[] = [];
+  const out: SideStrip[] = [];
   const reach = (i: number) => {
     const p = r[i % r.length];
     const u = sub(p, r[(i - 1 + r.length) % r.length]);
@@ -237,11 +249,21 @@ export function borderBand(outline: Ring, width: number): Multi {
     const l = dist(a, b);
     if (l < EPS) continue;
     const d = scale(sub(b, a), 1 / l);
-    // Inward normal: left of the edge for a counter-clockwise ring.
-    const n: Vec = scale([-d[1], d[0]], sign * width);
+    // Inward normal: left of the side for a counter-clockwise ring.
+    const n: Vec = scale([-d[1], d[0]], sign);
     const a2 = sub(a, scale(d, reach(i)));
     const b2 = add(b, scale(d, reach(i + 1)));
-    strips.push([[[a2, b2, add(b2, n), add(a2, n)]]]);
+    const across = scale(n, width);
+    out.push({ a, b, d, n, length: l, strip: [[[a2, b2, add(b2, across), add(a2, across)]]] });
   }
-  return intersection(ringToMulti(r), union(...strips));
+  return out;
+}
+
+/**
+ * The band of `outline` within `width` of its edges, measured perpendicularly, with
+ * mitred inner corners: the union of its side strips, inside the outline.
+ */
+export function borderBand(outline: Ring, width: number): Multi {
+  const strips = sideStrips(outline, width);
+  return strips.length ? intersection(ringToMulti(open(outline)), union(...strips.map((s) => s.strip))) : [];
 }

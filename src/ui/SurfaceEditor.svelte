@@ -7,7 +7,7 @@
   import { add, multiBBox, rad, ringBBox, rotate, type Vec } from '../core/geometry';
   import { drawingExtender } from '../core/extend';
   import { lattice } from '../core/grid';
-  import { computeLayout } from '../core/layout';
+  import { alongWalls, computeLayout } from '../core/layout';
   import { canReplace, compatible, newZone, patternsFor, replaceTile, tileSize, uid, type Hole, type Room, type Tile, type Zone } from '../core/model';
   import { MOTIFS, motifsFor, motifTile as motifTileOf, type MotifKind } from '../core/motifs';
   import { findSurface, wallRect } from '../core/rooms';
@@ -56,7 +56,12 @@
   const alcoveDepth = $derived(Math.ceil(Math.max(0, ...findAlcoves(info.outline).map((a) => a.depth))));
   const dims = $derived(sideLabels(view, info.outline));
   const tileColor = $derived(new Map(tiles.map((t) => [t.id, t.color])));
-  const origin = $derived(zone && zoneTile ? view.pt([layout.corner[0] + zone.grid.originX, layout.corner[1] + zone.grid.originY]) : null);
+  /** A border laid along the walls has no grid of its own to move. */
+  const walled = $derived(!!zone && !!zoneTile && alongWalls(zone, zoneTile));
+  $effect(() => {
+    if (walled && tool === 'grid') tool = 'paint';
+  });
+  const origin = $derived(zone && zoneTile && !walled ? view.pt([layout.corner[0] + zone.grid.originX, layout.corner[1] + zone.grid.originY]) : null);
   const painted = $derived(laid.zones[zoneIndex]?.cells.filter((c) => c.tileId).length ?? 0);
   const cellCount = $derived(laid.zones[zoneIndex]?.cells.length ?? 0);
 
@@ -394,7 +399,7 @@
           <span class="muted">{t('editor.pickTiles')}</span>
         {/if}
         <span class="vsep"></span>
-        <button class:on={tool === 'grid'} disabled={!zoneTile} title={t('editor.moveGridHelp')} onclick={() => (tool = tool === 'grid' ? 'paint' : 'grid')}>{t('editor.moveGrid')}</button>
+        <button class:on={tool === 'grid'} disabled={!zoneTile || walled} title={t(walled ? 'editor.wallsHelp' : 'editor.moveGridHelp')} onclick={() => (tool = tool === 'grid' ? 'paint' : 'grid')}>{t('editor.moveGrid')}</button>
       {/if}
       {#if info.wall?.outline && !app.view3d}
         <button class:on={tool === 'shape'} title={t('editor.wallShapeHelp')} onclick={() => (tool = tool === 'shape' ? 'paint' : 'shape')}>{t('editor.wallShape')}</button>
@@ -762,6 +767,10 @@
               </span>
               <span>{t('editor.grout')}</span>
               <Num value={zone.grid.grout} min={0} max={50} step={0.5} factor={10} len="mm" unit="mm" width="48px" onchange={(v) => moveGrid(zone, () => (zone.grid.grout = v))} />
+{#if walled}
+                <span></span>
+                <span class="muted small">{t('editor.wallsHelp')}</span>
+              {:else}
               <span>{t('editor.origin')}</span>
               <span class="row tight">
                 <Num value={zone.grid.originX} step={0.5} digits={2} len="cm" unit="x" width="52px" onchange={(v) => moveGrid(zone, () => (zone.grid.originX = v))} />
@@ -773,6 +782,7 @@
                 <button title={t('editor.centreTileHelp')} onclick={() => moveGrid(zone, () => centre(zone, 'tile'))}>{t('editor.centreTile')}</button>
                 <button title={t('editor.centreJointHelp')} onclick={() => moveGrid(zone, () => centre(zone, 'joint'))}>{t('editor.centreJoint')}</button>
               </span>
+              {/if}
             </div>
           </details>
         {/if}

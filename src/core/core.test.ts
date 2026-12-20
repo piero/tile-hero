@@ -4,7 +4,7 @@ import { borderRegion, findAlcoves } from './alcoves';
 import { drawingExtender, findRepeat } from './extend';
 import { borderBand, distToSegment, intersection, multiArea, pointInMulti, pointInRing, rectRing, ringArea } from './geometry';
 import { cellsIn } from './grid';
-import { computeLayout } from './layout';
+import { computeLayout, toTileFrame, type PlacedCell } from './layout';
 import { motifsFor, motifTile } from './motifs';
 import { surfaceFrame, toWorld } from './space';
 import { canReplace, replaceTile, defaultProject, libraryFile, mergeTiles, readLibrary, newGrid, newRoom, newTile, newZone, normalizeProject, tileArea, type Grid, type Tile } from './model';
@@ -169,6 +169,59 @@ describe('layout and count', () => {
     expect(layout.area).toBeCloseTo(300 * 300 - 90 * 90);
     expect(layout.zones[1].area).toBeCloseTo(300 * 300 - 240 * 240 - 2 * 60 * 30 - 30 * 30);
     expect(layout.zones[0].area + layout.zones[1].area).toBeCloseTo(layout.area);
+  });
+
+  describe('a border laid along the walls', () => {
+    const square = newTile({ shape: 'square', width: 20 });
+    const border = (w: number, h: number, width: number, grout = 0, room = newRoom('r', w, h)) => {
+      const z = newZone('bordo', { kind: 'border', width }, square);
+      z.grid.grout = grout;
+      room.floor.zones.push(z);
+      return computeLayout(surfaces(room)[0], [square]).zones[0];
+    };
+    // Extent of a cell's laid part along the wall and across it, in the tile's frame.
+    const size = (c: PlacedCell) => {
+      const pts = toTileFrame(c).flat(2);
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+    };
+
+    it('has whole rows across it on every side, and whole corners', () => {
+      const zl = border(571, 471, 20);
+      expect(zl.area).toBeCloseTo(571 * 471 - 531 * 431);
+      expect(zl.cells.reduce((a, c) => a + c.area, 0)).toBeCloseTo(zl.area);
+      // Every piece is 20 across the border: cuts only along the walls.
+      for (const c of zl.cells) expect(size(c)[1]).toBeCloseTo(20);
+      for (const [x, y] of [[10, 10], [561, 10], [561, 461], [10, 461]])
+        expect(zl.cells.find((c) => pointInRing([x, y], c.ring))?.full).toBe(true);
+    });
+
+    it('centres the tiles between the corners, so the cuts of a wall are the same', () => {
+      const zl = border(571, 471, 20);
+      // Bottom wall: 531 cm between the corners. A tile on the middle leaves 15.5 cm cuts, a joint 5.5 cm ones.
+      const bottom = zl.cells.filter((c) => c.center[1] < 20 && c.center[0] > 20 && c.center[0] < 551);
+      expect(bottom.filter((c) => c.full).length).toBe(25);
+      const cuts = bottom.filter((c) => !c.full).map((c) => size(c)[0]);
+      expect(cuts.length).toBe(2);
+      expect(cuts[0]).toBeCloseTo(15.5);
+      expect(cuts[1]).toBeCloseTo(15.5);
+    });
+
+    it('lays two rows with joints, whole across', () => {
+      const zl = border(300, 250, 2 * 20.2, 0.2);
+      for (const c of zl.cells) expect(size(c)[1]).toBeCloseTo(20);
+    });
+
+    it('turns with the walls of a room that is not square to the axes', () => {
+      const room = newRoom('r', 200, 200);
+      // A trapezoid: the right wall leans.
+      room.points[2].x = 260;
+      const zl = border(0, 0, 20, 0, room);
+      const right = zl.cells.filter((c) => c.full && c.center[0] > 200 && c.center[1] > 40 && c.center[1] < 160);
+      expect(right.length).toBeGreaterThan(0);
+      for (const c of right) expect(Math.abs(c.angle % (Math.PI / 2))).toBeGreaterThan(0.1);
+    });
   });
 
   it('starts with an empty grid until cells are painted', () => {

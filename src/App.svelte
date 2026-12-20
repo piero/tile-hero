@@ -73,13 +73,20 @@
 
   // Desktop: TinyJS has no hook to stop a quit, so the app menu gets a Quit item of its own
   // with ⌘Q: placed above the stock one, it takes the shortcut, and asks about unsaved
-  // changes first. A File menu has the project's commands with their usual shortcuts.
+  // changes first. Quit Without Saving drops them straight away, without asking. A File menu has the project's commands with their usual shortcuts.
   $effect(() => {
     const tj = tiny();
     if (!tj?.menu) return;
     tj.menu
       .set([
-        { role: 'app', standard: false, items: [{ id: 'quit', label: t('app.quit', { app: __APP_NAME__ }), key: 'q' }] },
+        {
+          role: 'app',
+          standard: false,
+          items: [
+            { id: 'quit', label: t('app.quit', { app: __APP_NAME__ }), key: 'q' },
+            { id: 'quitDiscard', label: t('app.quitDiscard') },
+          ],
+        },
         {
           title: t('app.file'),
           items: [
@@ -97,7 +104,8 @@
     if (id === 'quit') {
       tiny()!.win.show();
       app.quit();
-    } else if (id === 'new') newProject(false);
+    } else if (id === 'quitDiscard') run(() => app.discardAndQuit());
+    else if (id === 'new') newProject(false);
     else if (id === 'open') open();
     else if (id === 'save') save();
     else if (id === 'saveAs') saveAs();

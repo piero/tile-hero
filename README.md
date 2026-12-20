@@ -85,7 +85,8 @@ icons explain what is next to them when you hover over them.
 4. **Add the zones** of the surface: **+ Centre** (lies under the others and covers what
    they leave), **+ Border** (a strip along the edge, above the others), **+ Drawn zone**
    (you drag its corners). For a border of squares around hexagons: a Centre and a
-   Border. If the room has alcoves, **Fill alcoves** makes the border cover them and run
+   Border. A border of straight rows is laid along each wall: its rows are whole across it
+   on every side, the corners are whole, and the tiles between them are centred on the wall. If the room has alcoves, **Fill alcoves** makes the border cover them and run
    straight across their openings, up to the depth you set. The eye next to a zone hides it from the drawing and the 3D view, and the zones
    below spread over its area; it still counts in the shopping list.
 5. **Choose the zone's tiles** from the library. The first one sets the shape and size,
@@ -149,7 +150,8 @@ name and, if it has any, *Unsaved changes* (also a • in the window's title).
 New, Example and Open ask before discarding unsaved changes, and so does quitting the
 desktop app with ⌘Q, or leaving the website. If the desktop app closes some other way
 (its window's close button, logging out), it keeps the unsaved changes aside and offers
-them again the next time it opens.
+them again the next time it opens. **Quit Without Saving**, in the application menu,
+drops the unsaved changes and quits without asking.
 
 In the browser, the project lives in the site's storage: it is lost if you clear the
 browser's data or use a private window. Export it now and then.
