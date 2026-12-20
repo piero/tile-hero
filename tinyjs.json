@@ -2,7 +2,7 @@
   "name": "tilehero",
   "title": "Tile Hero",
   "id": "org.tilehero.app",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "icon": "assets/tile-hero.png",
   "size": "1360x860",
   "backend": "tiny/backend/main.ts",
